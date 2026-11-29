@@ -183,27 +183,38 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
     cloudinary_url = os.getenv("CLOUDINARY_URL", "").strip()
 
     local_img_path: Path | None = None
+    image_gen_error: str | None = None
     if pkg.get("image_file") and Path(pkg["image_file"]).is_file():
         local_img_path = Path(pkg["image_file"])
     elif gemini_key:
         dst = run_dir / f"arin_{date_str}_4x5.jpg"
-        local_img_path = generate_image_with_gemini(
-            api_key=gemini_key,
-            prompt=pkg["image_prompt"],
-            anchor_paths=pkg.get("anchor_images", []),
-            output_path=dst,
-        )
-        pkg["image_file"] = str(local_img_path)
+        try:
+            local_img_path = generate_image_with_gemini(
+                api_key=gemini_key,
+                prompt=pkg["image_prompt"],
+                anchor_paths=pkg.get("anchor_images", []),
+                output_path=dst,
+            )
+            pkg["image_file"] = str(local_img_path)
+        except Exception as exc:
+            image_gen_error = str(exc)
+            print(f"[클라우드 이미지] 생성 건너뜀 (워크플로우는 정상 계속 진행): {exc}")
     else:
         print("[클라우드 이미지] GEMINI_API_KEY 미설정 -> 이미지 생성 건너뜀")
 
     public_url: str | None = pkg.get("public_image_url")
     if local_img_path and cloudinary_url:
-        public_url = upload_to_cloudinary(local_img_path, cloudinary_url)
-        pkg["public_image_url"] = public_url
+        try:
+            public_url = upload_to_cloudinary(local_img_path, cloudinary_url)
+            pkg["public_image_url"] = public_url
+        except Exception as exc:
+            image_gen_error = (image_gen_error + " / " if image_gen_error else "") + f"Cloudinary 오류: {exc}"
+            print(f"[Cloudinary] 업로드 건너뜀: {exc}")
     elif local_img_path and not cloudinary_url:
         print("[Cloudinary] CLOUDINARY_URL 미설정 -> 공개 URL 업로드 건너뜀")
 
+    if image_gen_error:
+        pkg["image_gen_error"] = image_gen_error
     pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # 승인 워커가 별도 GitHub Actions 실행에서 읽을 수 있도록 1KB 상태 파일 저장
@@ -214,6 +225,7 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
         "public_image_url": public_url,
         "recommended_upload_kst": pkg.get("recommended_upload_kst"),
         "safety_warnings": pkg.get("safety_warnings", []),
+        "image_gen_error": image_gen_error,
         "status": "WAITING_APPROVAL",
     }
     PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
