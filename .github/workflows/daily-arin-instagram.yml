@@ -12,7 +12,7 @@ on:
         default: 'false'
         type: boolean
       image_url:
-        description: '발행할 공개 HTTPS 이미지 URL (approve_publish=true 일 때 필수)'
+        description: '발행할 공개 HTTPS 이미지 URL (선택, 비워두면 자동 생성된 Cloudinary URL 사용)'
         required: false
         default: ''
         type: string
@@ -23,7 +23,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: daily-arin-instagram
@@ -38,6 +38,8 @@ jobs:
       INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CLOUDINARY_URL: ${{ secrets.CLOUDINARY_URL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,6 +48,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Install Pillow for exact 4:5 crop
+        run: python3 -m pip install --quiet pillow
 
       - name: Run Kim Writer x Arin Daily Pipeline
         id: run_pipeline
@@ -57,21 +62,34 @@ jobs:
           fi
           echo "today_kst=$TODAY_KST" >> "$GITHUB_OUTPUT"
 
-          ARGS=(--date "$TODAY_KST")
+          python3 pipeline/run_daily.py --date "$TODAY_KST"
+          python3 pipeline/cloud_image_gen.py "$TODAY_KST"
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.approve_publish }}" = "true" ]; then
-            ARGS+=(--approve)
-            if [ -n "${{ inputs.image_url }}" ]; then
-              ARGS+=(--image-url "${{ inputs.image_url }}")
+            IMG_URL="${{ inputs.image_url }}"
+            if [ -z "$IMG_URL" ]; then
+              IMG_URL="$(python3 -c "import json; print(json.load(open('daily_runs/latest_pending.json')).get('public_image_url') or '')")"
             fi
+            python3 pipeline/run_daily.py --date "$TODAY_KST" --approve --image-url "$IMG_URL"
           fi
 
-          python3 pipeline/run_daily.py "${ARGS[@]}"
-
-      - name: Send Daily Report to Telegram
+      - name: Send Daily Report (with Photo) to Telegram
         if: github.event_name == 'schedule' || inputs.approve_publish != true
         shell: bash
         run: |
           python3 pipeline/telegram_notifier.py "${{ steps.run_pipeline.outputs.today_kst }}"
+
+      - name: Save Cloud State (latest_pending.json / publish_history.json)
+        shell: bash
+        run: |
+          git config user.name "arin-bot"
+          git config user.email "arin-bot@users.noreply.github.com"
+          git add -f daily_runs/latest_pending.json 2>/dev/null || true
+          git add -f daily_runs/publish_history.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update daily pending state (${{ steps.run_pipeline.outputs.today_kst }})"
+            git push
+          fi
 
       - name: Write Mobile-Friendly Job Summary
         shell: bash
@@ -88,11 +106,6 @@ jobs:
             echo "## 아린이 인스타그램 캡션 & 정예 해시태그"
             echo '```text'
             cat "$RUN_DIR/03_caption.txt"
-            echo '```'
-            echo ""
-            echo "## 아린이 4:5 이미지 생성 프롬프트"
-            echo '```text'
-            cat "$RUN_DIR/03_image_prompt.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

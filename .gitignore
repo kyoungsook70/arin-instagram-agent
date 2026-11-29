@@ -12,8 +12,10 @@ venv/
 # macOS
 .DS_Store
 
-# Generated daily runs & local outputs
-daily_runs/
+# Generated daily runs & local outputs (keep only tiny cloud state JSONs)
+daily_runs/*
+!daily_runs/latest_pending.json
+!daily_runs/publish_history.json
 outputs/
 
 # Keep repository lightweight: track only MODEL_PROFILE.md and 4 core anchor images

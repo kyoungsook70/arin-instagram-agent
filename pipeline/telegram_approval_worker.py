@@ -2,8 +2,8 @@
 """
 텔레그램 승인 감지 & 안전 발행 워커 (telegram_approval_worker.py).
 GitHub Actions가 주기적으로 실행해 사용자님의 텔레그램 채팅방에서
-'승인' (또는 '승인 https://...') 답장을 감지하면 공식 Meta Graph API v23.0으로
-안전하게 발행하고 완료 메시지를 텔레그램으로 회신합니다.
+'승인' 답장을 감지하면 daily_runs/latest_pending.json에 준비된 공개 이미지 URL과 캡션을
+공식 Meta Graph API v23.0으로 안전 발행하고 완료 메시지를 텔레그램으로 회신합니다.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ if str(UPLOADER_DIR) not in sys.path:
 from upload import load_dotenv  # type: ignore  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
+PENDING_FILE = PROJECT_ROOT / "daily_runs" / "latest_pending.json"
 APPROVE_KEYWORDS = ("승인", "발행", "올려", "approve")
 CANCEL_KEYWORDS = ("취소", "패스", "건너뛰", "cancel")
 
@@ -43,17 +44,25 @@ def check_and_publish(target_date: str | None = None) -> int:
 
     now_kst = dt.datetime.now(KST)
     date_str = target_date or now_kst.date().isoformat()
-    run_dir = PROJECT_ROOT / "daily_runs" / date_str
-    pkg_path = run_dir / "03_arin_package.json"
 
     if count_posts_on_date(date_str) >= 1:
         print(f"[승인 워커] {date_str} 이미 발행 완료됨 -> 종료")
         return 0
 
+    pending: dict = {}
+    if PENDING_FILE.is_file():
+        try:
+            pending = json.loads(PENDING_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pending = {}
+
+    if pending.get("date") == date_str and pending.get("status") in ("PUBLISHED", "CANCELLED"):
+        print(f"[승인 워커] {date_str} 이미 처리됨 ({pending.get('status')}) -> 종료")
+        return 0
+
     client = TelegramClient(token, chat_id)
     updates = client.get_updates(limit=25)
 
-    # 오늘(KST) 해당 채팅방에서 사용자가 보낸 메시지만 필터링
     today_start_ts = dt.datetime(
         now_kst.year, now_kst.month, now_kst.day, 0, 0, 0, tzinfo=KST
     ).timestamp()
@@ -84,23 +93,40 @@ def check_and_publish(target_date: str | None = None) -> int:
         return 0
 
     if decision == "CANCEL":
-        print(f"[승인 워커] {date_str} 사용자 취소 감지")
+        if pending.get("date") == date_str:
+            pending["status"] = "CANCELLED"
+            PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+        client.send_message(f"👌 {date_str} 포스팅을 취소했습니다. 내일 아침 다시 보고드릴게요.")
+        print(f"[승인 워커] {date_str} 사용자 취소 처리 완료")
         return 0
 
-    # 패키지가 아직 없으면(클라우드 러너가 새로 시작된 경우) 오늘 날짜로 즉시 재생성
-    if not pkg_path.is_file():
-        from run_daily import main as _unused  # noqa: F401
-        from arin_content_builder import build_arin_package
-        from best_time_analyzer import analyze_best_upload_time
-        from kim_trend_strategist import run_trend_strategy
+    # 승인 확인 -> run_dir 패키지 준비 (latest_pending.json 우선 복원)
+    run_dir = PROJECT_ROOT / "daily_runs" / date_str
+    run_dir.mkdir(parents=True, exist_ok=True)
+    pkg_path = run_dir / "03_arin_package.json"
 
-        d_obj = dt.date.fromisoformat(date_str)
-        strat = run_trend_strategy(run_dir, today=d_obj)
-        best = analyze_best_upload_time(run_dir, target_date=d_obj)
-        build_arin_package(run_dir, strategy=strat, best_time=best)
+    final_url = supplied_url or (pending.get("public_image_url") if pending.get("date") == date_str else None)
+
+    if not pkg_path.is_file():
+        if pending.get("date") == date_str and pending.get("caption"):
+            pkg_path.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+        else:
+            from arin_content_builder import build_arin_package
+            from best_time_analyzer import analyze_best_upload_time
+            from kim_trend_strategist import run_trend_strategy
+
+            d_obj = dt.date.fromisoformat(date_str)
+            strat = run_trend_strategy(run_dir, today=d_obj)
+            best = analyze_best_upload_time(run_dir, target_date=d_obj)
+            build_arin_package(run_dir, strategy=strat, best_time=best)
 
     try:
-        res = publish_safely(run_dir, image_url=supplied_url, approve=True)
+        res = publish_safely(run_dir, image_url=final_url, approve=True)
+        pending["date"] = date_str
+        pending["status"] = "PUBLISHED"
+        pending["post_id"] = res.get("post_id")
+        PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+
         client.send_message(
             f"🎉 넥스젠화장품 인스타그램 업로드 완료!\n"
             f"• 날짜: {date_str}\n"
@@ -112,7 +138,8 @@ def check_and_publish(target_date: str | None = None) -> int:
     except Exception as exc:
         client.send_message(
             f"⚠️ 승인 확인되었으나 발행을 완료하지 못했습니다:\n{exc}\n\n"
-            "이미지 공개 URL이 필요하다면 '승인 https://이미지주소' 형식으로 보내주세요."
+            "GitHub Secrets에 GEMINI_API_KEY와 CLOUDINARY_URL을 등록하시거나, "
+            "'승인 https://이미지주소' 형식으로 보내주세요."
         )
         print(f"[승인 워커] 발행 실패: {exc}", file=sys.stderr)
         return 1
