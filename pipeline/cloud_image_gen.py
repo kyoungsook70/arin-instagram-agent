@@ -34,7 +34,7 @@ from upload import load_dotenv  # type: ignore  # noqa: E402
 PENDING_FILE = PROJECT_ROOT / "daily_runs" / "latest_pending.json"
 GEMINI_MODELS = [
     "gemini-2.5-flash-image",
-    "gemini-2.0-flash-exp-image-generation",
+    "gemini-3.1-flash-image-preview",
 ]
 
 
@@ -107,6 +107,12 @@ def generate_image_with_gemini(
                         print(f"[클라우드 이미지] 생성 성공 ({model}) -> {saved}")
                         return saved
             last_err = RuntimeError(f"{model} 응답에 이미지 데이터가 없습니다.")
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            last_err = RuntimeError(f"HTTP {exc.code}: {err_body}")
+            print(f"[클라우드 이미지] {model} 시도 실패 (HTTP {exc.code}): {err_body}")
+            if exc.code == 429:
+                time.sleep(8)
         except Exception as exc:
             last_err = exc
             print(f"[클라우드 이미지] {model} 시도 실패: {exc}")
