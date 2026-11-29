@@ -25,6 +25,7 @@ ANCHOR_IMAGES = [
 ]
 
 PRODUCTS_ROOT = PROJECT_ROOT / "assets" / "products"
+PRODUCTS_CLOUD_ROOT = PROJECT_ROOT / "assets" / "products_cloud"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 # 주제 키워드 -> 넥스젠화장품 제품 카테고리 자동 매칭 규칙
@@ -47,12 +48,15 @@ def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]
             break
 
     def _list_images(cat_name: str) -> list[Path]:
-        cat_dir = PRODUCTS_ROOT / cat_name
-        if not cat_dir.is_dir():
-            return []
-        return sorted(
-            p for p in cat_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
-        )
+        for root in (PRODUCTS_ROOT, PRODUCTS_CLOUD_ROOT):
+            cat_dir = root / cat_name
+            if cat_dir.is_dir():
+                found = sorted(
+                    p for p in cat_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+                )
+                if found:
+                    return found
+        return []
 
     candidates = _list_images(matched_category)
     chosen_category = matched_category
@@ -124,10 +128,11 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
     topic = sel["chosen_topic"]
     if product_info.get("product_file"):
         product_clause = (
-            f"Place the exact real Nexgen Cosmetics {product_info['category']} product "
-            f"('{product_info['product_name']}') from the product reference image naturally in the foreground "
-            "(held gently by Arin or placed cleanly on the marble counter), preserving the exact bottle shape, "
-            "color, and label design from the product reference photo without distorting or inventing text. "
+            f"Arin is gently holding the EXACT real Nexgen Cosmetics {product_info['category']} product "
+            f"('{product_info['product_name']}') from the 3rd reference image naturally in her hand near her "
+            "cheek or collarbone so the product is clearly visible as the hero item in sharp focus. "
+            "Preserve the EXACT bottle shape, cap, color, and original label design from the product reference photo "
+            "(do NOT replace it with a generic bottle and do NOT invent extra text). "
         )
     else:
         product_clause = "Include a clean unbranded minimalist frosted glass skincare bottle on the counter. "
