@@ -12,6 +12,7 @@ import datetime as dt
 import html
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -48,14 +49,17 @@ def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]
             break
 
     def _list_images(cat_name: str) -> list[Path]:
+        target_nfc = unicodedata.normalize("NFC", cat_name)
         for root in (PRODUCTS_ROOT, PRODUCTS_CLOUD_ROOT):
-            cat_dir = root / cat_name
-            if cat_dir.is_dir():
-                found = sorted(
-                    p for p in cat_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
-                )
-                if found:
-                    return found
+            if not root.is_dir():
+                continue
+            for entry in sorted(root.iterdir()):
+                if entry.is_dir() and unicodedata.normalize("NFC", entry.name) == target_nfc:
+                    found = sorted(
+                        p for p in entry.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+                    )
+                    if found:
+                        return found
         return []
 
     candidates = _list_images(matched_category)
