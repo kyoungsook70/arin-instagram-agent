@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Generated daily runs & local outputs
+daily_runs/
+outputs/
+
+# Keep repository lightweight: track only MODEL_PROFILE.md and 4 core anchor images
+assets/model/*
+!assets/model/MODEL_PROFILE.md
+!assets/model/laura_training_01.jpg
+!assets/model/01_bright_smile_portrait.png
+!assets/model/03_peaceful_closeup.png
+!assets/model/05_side_profile_hopeful.png
+node_modules/
+data/
+*.sqlite
+.connect-ai-dev/

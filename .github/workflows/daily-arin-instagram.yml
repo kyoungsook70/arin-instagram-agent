@@ -1,0 +1,96 @@
+name: Daily Arin Instagram Pipeline (Kim Writer x Arin)
+
+on:
+  schedule:
+    # UTC 23:13 = 매일 오전 08:13 KST (컴퓨터가 꺼져 있어도 클라우드에서 자동 실행)
+    - cron: '13 23 * * *'
+  workflow_dispatch:
+    inputs:
+      approve_publish:
+        description: '검토 완료 후 공식 Meta Graph API로 즉시 발행할까요? (true/false)'
+        required: false
+        default: 'false'
+        type: boolean
+      image_url:
+        description: '발행할 공개 HTTPS 이미지 URL (approve_publish=true 일 때 필수)'
+        required: false
+        default: ''
+        type: string
+      target_date:
+        description: '특정 날짜 지정 (YYYY-MM-DD, 비워두면 오늘 KST)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-arin-instagram
+  cancel-in-progress: false
+
+jobs:
+  daily-pipeline:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Kim Writer x Arin Daily Pipeline
+        id: run_pipeline
+        shell: bash
+        run: |
+          TODAY_KST="${{ inputs.target_date }}"
+          if [ -z "$TODAY_KST" ]; then
+            TODAY_KST="$(date +%Y-%m-%d)"
+          fi
+          echo "today_kst=$TODAY_KST" >> "$GITHUB_OUTPUT"
+
+          ARGS=(--date "$TODAY_KST")
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.approve_publish }}" = "true" ]; then
+            ARGS+=(--approve)
+            if [ -n "${{ inputs.image_url }}" ]; then
+              ARGS+=(--image-url "${{ inputs.image_url }}")
+            fi
+          fi
+
+          python3 pipeline/run_daily.py "${ARGS[@]}"
+
+      - name: Write Mobile-Friendly Job Summary
+        shell: bash
+        run: |
+          RUN_DIR="daily_runs/${{ steps.run_pipeline.outputs.today_kst }}"
+          {
+            echo "# 넥스젠화장품 · 김작가 × 아린이 데일리 리포트 (${{ steps.run_pipeline.outputs.today_kst }})"
+            echo ""
+            cat "$RUN_DIR/01_trend_strategy.md"
+            echo ""
+            echo "## 최적 업로드 시각 분석"
+            python3 -c "import json; d=json.load(open('$RUN_DIR/02_best_time.json')); print(f'- **추천 시각**: {d[\"recommended_human\"]}\n- **근거**: {d[\"rationale\"]}')"
+            echo ""
+            echo "## 아린이 인스타그램 캡션 & 정예 해시태그"
+            echo '```text'
+            cat "$RUN_DIR/03_caption.txt"
+            echo '```'
+            echo ""
+            echo "## 아린이 4:5 이미지 생성 프롬프트"
+            echo '```text'
+            cat "$RUN_DIR/03_image_prompt.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Daily Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arin-daily-${{ steps.run_pipeline.outputs.today_kst }}
+          path: daily_runs/${{ steps.run_pipeline.outputs.today_kst }}/
+          retention-days: 14
