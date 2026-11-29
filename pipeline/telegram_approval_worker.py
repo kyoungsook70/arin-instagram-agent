@@ -32,6 +32,7 @@ KST = dt.timezone(dt.timedelta(hours=9))
 PENDING_FILE = PROJECT_ROOT / "daily_runs" / "latest_pending.json"
 APPROVE_KEYWORDS = ("승인", "발행", "올려", "approve")
 CANCEL_KEYWORDS = ("취소", "패스", "건너뛰", "cancel")
+REVISE_KEYWORDS = ("수정", "다시", "재생성", "크게", "작게", "revise", "retry")
 
 
 def check_and_publish(target_date: str | None = None) -> int:
@@ -67,10 +68,16 @@ def check_and_publish(target_date: str | None = None) -> int:
         now_kst.year, now_kst.month, now_kst.day, 0, 0, 0, tzinfo=KST
     ).timestamp()
 
+    last_seen_id = int(pending.get("last_update_id") or 0)
     decision: str | None = None
     supplied_url: str | None = None
+    revise_note: str | None = None
+    newest_update_id = last_seen_id
 
     for upd in updates:
+        upd_id = int(upd.get("update_id") or 0)
+        if upd_id <= last_seen_id:
+            continue
         msg = upd.get("message") or {}
         if str(msg.get("chat", {}).get("id", "")) != chat_id:
             continue
@@ -79,9 +86,13 @@ def check_and_publish(target_date: str | None = None) -> int:
         text = (msg.get("text") or "").strip()
         if not text:
             continue
+        newest_update_id = max(newest_update_id, upd_id)
         lower = text.lower()
         if any(k in lower for k in CANCEL_KEYWORDS):
             decision = "CANCEL"
+        elif any(k in lower for k in REVISE_KEYWORDS):
+            decision = "REVISE"
+            revise_note = text
         elif any(k in lower for k in APPROVE_KEYWORDS):
             decision = "APPROVE"
             url_match = re.search(r"https://\S+", text)
@@ -89,12 +100,60 @@ def check_and_publish(target_date: str | None = None) -> int:
                 supplied_url = url_match.group(0).rstrip(".,)")
 
     if decision is None:
-        print(f"[승인 워커] {date_str} 아직 승인 답장 없음 (대기 중)")
+        print(f"[승인 워커] {date_str} 아직 새 명령 없음 (대기 중)")
+        return 0
+
+    if decision == "REVISE":
+        from cloud_image_gen import generate_image_with_gemini, upload_to_cloudinary
+
+        gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+        cloudinary_url = os.getenv("CLOUDINARY_URL", "").strip()
+        if not gemini_key:
+            client.send_message("⚠️ GEMINI_API_KEY가 없어 이미지를 재생성할 수 없습니다.")
+            return 1
+
+        base_prompt = pending.get("image_prompt") or ""
+        anchors = pending.get("anchor_images") or []
+        if not base_prompt:
+            from arin_content_builder import build_arin_package
+            from best_time_analyzer import analyze_best_upload_time
+            from kim_trend_strategist import run_trend_strategy
+
+            run_dir = PROJECT_ROOT / "daily_runs" / date_str
+            d_obj = dt.date.fromisoformat(date_str)
+            strat = run_trend_strategy(run_dir, today=d_obj)
+            best = analyze_best_upload_time(run_dir, target_date=d_obj)
+            pkg = build_arin_package(run_dir, strategy=strat, best_time=best)
+            base_prompt = pkg["image_prompt"]
+            anchors = pkg["anchor_images"]
+
+        revised_prompt = (
+            f"{base_prompt} "
+            f"IMPORTANT USER REVISION REQUEST: {revise_note}. "
+            "Apply this exact adjustment carefully while preserving Arin's face and the exact Nexgen product."
+        )
+        dst = PROJECT_ROOT / "daily_runs" / date_str / f"arin_{date_str}_revised_{newest_update_id}.jpg"
+        new_img = generate_image_with_gemini(gemini_key, revised_prompt, anchors, dst)
+        new_url = upload_to_cloudinary(new_img, cloudinary_url) if cloudinary_url else None
+
+        pending["date"] = date_str
+        pending["public_image_url"] = new_url or pending.get("public_image_url")
+        pending["last_update_id"] = newest_update_id
+        pending["status"] = "WAITING_APPROVAL"
+        PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+        PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        client.send_photo_file(
+            new_img,
+            caption=f"✨ 수정 요청 반영 완료! ({revise_note})\n마음에 드시면 '승인', 다시 고치려면 '수정 ...'을 보내주세요.",
+        )
+        print(f"[승인 워커] 이미지 재생성 완료: {new_img}")
         return 0
 
     if decision == "CANCEL":
         if pending.get("date") == date_str:
             pending["status"] = "CANCELLED"
+            pending["last_update_id"] = newest_update_id
             PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
         client.send_message(f"👌 {date_str} 포스팅을 취소했습니다. 내일 아침 다시 보고드릴게요.")
         print(f"[승인 워커] {date_str} 사용자 취소 처리 완료")

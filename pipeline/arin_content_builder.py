@@ -131,10 +131,19 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
     scene = sel["selected_format"]["scene"]
     topic = sel["chosen_topic"]
     if product_info.get("product_file"):
+        cat = product_info["category"]
+        scale_guide = {
+            "크림": "realistic true-to-life 50ml cosmetic cream jar size (about 6-7cm wide, fits comfortably in one palm)",
+            "세럼": "realistic true-to-life 30-100ml cosmetic serum/mist bottle size (about 12-15cm tall, fits naturally in one hand)",
+            "에센스": "realistic true-to-life cosmetic essence bottle size (about 12-15cm tall, fits naturally in one hand)",
+            "비비크림": "realistic true-to-life 40-50ml BB cream tube/bottle size (about 11-13cm tall, fits naturally in one hand)",
+            "마스크팩": "realistic true-to-life single sheet mask pouch size (about 14x18cm, held naturally between fingers)",
+        }.get(cat, "realistic true-to-life cosmetic bottle size fitting naturally in one palm")
         product_clause = (
-            f"Arin is gently holding the EXACT real Nexgen Cosmetics {product_info['category']} product "
+            f"Arin is gently holding the EXACT real Nexgen Cosmetics {cat} product "
             f"('{product_info['product_name']}') from the 3rd reference image naturally in her hand near her "
             "cheek or collarbone so the product is clearly visible as the hero item in sharp focus. "
+            f"STRICT SCALE LOCK: maintain {scale_guide} relative to Arin's hand and face (never oversized, never tiny). "
             "Preserve the EXACT bottle shape, cap, color, and original label design from the product reference photo "
             "(do NOT replace it with a generic bottle and do NOT invent extra text). "
         )

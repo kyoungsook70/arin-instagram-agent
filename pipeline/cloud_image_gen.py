@@ -228,6 +228,8 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
         "date": date_str,
         "caption": pkg["caption"],
         "hashtags": pkg["hashtags"],
+        "image_prompt": pkg.get("image_prompt", ""),
+        "anchor_images": pkg.get("anchor_images", []),
         "public_image_url": public_url,
         "recommended_upload_kst": pkg.get("recommended_upload_kst"),
         "safety_warnings": pkg.get("safety_warnings", []),
