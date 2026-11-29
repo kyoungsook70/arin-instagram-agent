@@ -24,6 +24,64 @@ ANCHOR_IMAGES = [
     "assets/model/05_side_profile_hopeful.png",
 ]
 
+PRODUCTS_ROOT = PROJECT_ROOT / "assets" / "products"
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+
+# 주제 키워드 -> 넥스젠화장품 제품 카테고리 자동 매칭 규칙
+PRODUCT_CATEGORY_RULES = [
+    ("마스크팩", ["마스크", "팩", "진정", "시술", "재생"]),
+    ("비비크림", ["비비", "BB", "메이크업", "톤업", "선크림", "자외선"]),
+    ("세럼", ["세럼", "앰플", "수부지", "탄력", "동안", "주름", "모공"]),
+    ("에센스", ["에센스", "속건조", "수분", "결", "이너뷰티"]),
+    ("크림", ["크림", "장벽", "건성", "겨울", "보습", "당김"]),
+]
+
+
+def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]:
+    """오늘의 주제에 맞는 assets/products/<카테고리>/ 실제 제품 사진을 자동 선택합니다."""
+    combined = f"{topic} {seed}".lower()
+    matched_category = "세럼"
+    for cat, keywords in PRODUCT_CATEGORY_RULES:
+        if any(k.lower() in combined for k in keywords):
+            matched_category = cat
+            break
+
+    def _list_images(cat_name: str) -> list[Path]:
+        cat_dir = PRODUCTS_ROOT / cat_name
+        if not cat_dir.is_dir():
+            return []
+        return sorted(
+            p for p in cat_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+        )
+
+    candidates = _list_images(matched_category)
+    chosen_category = matched_category
+    if not candidates:
+        # 해당 카테고리가 비어 있으면 다른 카테고리에서 있는 제품 사진을 폴백 탐색
+        for cat, _ in PRODUCT_CATEGORY_RULES:
+            alt = _list_images(cat)
+            if alt:
+                candidates = alt
+                chosen_category = cat
+                break
+
+    if not candidates:
+        return {
+            "category": matched_category,
+            "product_file": None,
+            "product_name": None,
+            "note": f"assets/products/{matched_category}/ 폴더에 제품 사진을 넣으면 자동으로 화보에 반영됩니다.",
+        }
+
+    idx = dt.date.fromisoformat(date_str).toordinal() % len(candidates)
+    chosen = candidates[idx]
+    return {
+        "category": chosen_category,
+        "product_file": str(chosen),
+        "product_name": chosen.stem,
+        "note": f"실제 넥스젠화장품 제품 사진 선택됨 ({chosen_category}/{chosen.name})",
+    }
+
 # Meta 스팸·과장 광고 필터 회피를 위한 금지 표현
 BANNED_SPAM_PHRASES = [
     "100% 효과",
@@ -60,10 +118,20 @@ def _make_clean_hashtags(topic: str, seed: str) -> list[str]:
     return tags
 
 
-def build_image_prompt(strategy: dict[str, Any]) -> str:
+def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -> str:
     sel = strategy["selection"]
     scene = sel["selected_format"]["scene"]
     topic = sel["chosen_topic"]
+    if product_info.get("product_file"):
+        product_clause = (
+            f"Place the exact real Nexgen Cosmetics {product_info['category']} product "
+            f"('{product_info['product_name']}') from the product reference image naturally in the foreground "
+            "(held gently by Arin or placed cleanly on the marble counter), preserving the exact bottle shape, "
+            "color, and label design from the product reference photo without distorting or inventing text. "
+        )
+    else:
+        product_clause = "Include a clean unbranded minimalist frosted glass skincare bottle on the counter. "
+
     return (
         "Photorealistic 4:5 vertical editorial Instagram photograph (1080x1350) of the exact same "
         "Korean woman in her early-to-mid 20s from the reference anchors (Arin): soft oval face, "
@@ -71,9 +139,10 @@ def build_image_prompt(strategy: dict[str, Any]) -> str:
         "MLBB coral-rose lips, clear luminous light-ivory skin with subtle natural dewy skincare glow, "
         "dark brown loose wavy long hair past chest. "
         f"Concept inspired by '{topic}': {scene}. "
+        f"{product_clause}"
         "Shot on 35mm DSLR lens, soft natural daylight, shallow depth of field, authentic skin texture "
         "(no plastic AI over-smoothing), clean minimalist luxury skincare brand mood for Nexgen Cosmetics. "
-        "STRICT RULES: zero watermarks, zero logos, zero text overlays, no Genspark mark."
+        "STRICT RULES: zero watermarks, no Genspark mark, zero extra overlay text."
     )
 
 
@@ -192,9 +261,21 @@ def build_arin_package(
     best_time: dict[str, Any],
     image_file: str | None = None,
 ) -> dict[str, Any]:
-    prompt = build_image_prompt(strategy)
+    sel = strategy["selection"]
+    product_info = select_product_asset(sel["chosen_topic"], sel["seed"], strategy["date"])
+    prompt = build_image_prompt(strategy, product_info)
     caption, tags = build_caption(strategy)
     warnings = audit_caption_safety(caption, tags)
+
+    # image-generator 최대 3장 제한에 맞춰: 모델 2장 + 실제 제품 1장 자동 구성
+    if product_info.get("product_file"):
+        selected_refs = [
+            str(PROJECT_ROOT / "assets/model/laura_training_01.jpg"),
+            str(PROJECT_ROOT / "assets/model/01_bright_smile_portrait.png"),
+            product_info["product_file"],
+        ]
+    else:
+        selected_refs = [str(PROJECT_ROOT / rel) for rel in ANCHOR_IMAGES]
 
     package = {
         "date": strategy["date"],
@@ -202,7 +283,8 @@ def build_arin_package(
         "brand": "넥스젠화장품",
         "aspect_ratio": "4:5",
         "resolution": "1080x1350",
-        "anchor_images": [str(PROJECT_ROOT / rel) for rel in ANCHOR_IMAGES],
+        "product_asset": product_info,
+        "anchor_images": selected_refs,
         "image_file": image_file,
         "image_prompt": prompt,
         "caption": caption,

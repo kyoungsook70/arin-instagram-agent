@@ -1,0 +1,36 @@
+name: Telegram Approval Watcher (Arin Instagram)
+
+on:
+  schedule:
+    # UTC 23:20~23:50 (= KST 08:20~08:50) 및 UTC 00:00~03:00 (= KST 09:00~12:00) 20분 간격 확인
+    - cron: '20,40 23 * * *'
+    - cron: '0,20,40 0-3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-approval-watcher
+  cancel-in-progress: false
+
+jobs:
+  check-telegram-approval:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
+      INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check Telegram for Approval and Publish Safely
+        run: python3 pipeline/telegram_approval_worker.py

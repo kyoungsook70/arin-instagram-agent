@@ -36,6 +36,8 @@ jobs:
       TZ: Asia/Seoul
       INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
       INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -64,6 +66,12 @@ jobs:
           fi
 
           python3 pipeline/run_daily.py "${ARGS[@]}"
+
+      - name: Send Daily Report to Telegram
+        if: github.event_name == 'schedule' || inputs.approve_publish != true
+        shell: bash
+        run: |
+          python3 pipeline/telegram_notifier.py "${{ steps.run_pipeline.outputs.today_kst }}"
 
       - name: Write Mobile-Friendly Job Summary
         shell: bash
