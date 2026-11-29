@@ -11,8 +11,11 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
+import os
 import re
 import unicodedata
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -215,43 +218,112 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
     )
 
 
-def build_caption(strategy: dict[str, Any]) -> tuple[str, list[str]]:
+def generate_viral_copy_with_gemini(
+    strategy: dict[str, Any],
+    product_info: dict[str, Any],
+    tags: list[str],
+) -> tuple[str, str] | None:
+    """Gemini(gemini-2.5-flash)로 2026 인스타·스레드 바이럴 공식 기반의 트렌디한 글을 매일 새로 생성합니다."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    sel = strategy["selection"]
+    topic = sel["chosen_topic"]
+    candidates = [c["term"] for c in sel.get("top_candidates", [])[:5]]
+    product_cat = product_info.get("category") or "스킨케어"
+    product_name = product_info.get("product_name") or "넥스젠 제품"
+    tag_str = " ".join(tags)
+
+    system_prompt = f"""너는 2026년 한국 뷰티·스킨케어 인스타그램과 스레드에서 조회수·저장·공유를 폭발시키는 최상위 SNS 카피라이터다.
+브랜드: 넥스젠화장품 (무방부제 멸균·고기능성 스킨케어, 10년 에스테틱 노하우 기반이지만 말투는 절대 올드하거나 교과서적이면 안 됨).
+
+오늘의 실시간 검색 트렌드 주제: {topic}
+연관 급상승 키워드: {', '.join(candidates)}
+오늘 화보에 등장하는 실제 제품: {product_cat} / {product_name}
+
+[절대 금지 - 올드한 옛날 방식]
+- "요즘 ~ 고민으로 검색하는 분들이 많아졌어요" 같은 뻔한 도입 금지
+- "10년 넘게 수많은 피부를 보면서 느낀 건..." 같은 장황한 자기소개 금지
+- "결론적으로", "요약하자면", "꿀팁 대방출", "강력 추천", "완치", "100% 효과", "맞팔" 금지
+- 길고 빽빽한 설명문 금지
+
+[2026 조회수 폭발 공식 - 반드시 적용]
+1. 첫 줄(스크롤 스톱 훅): 기존 상식을 깨는 반전, 뼈 때리는 팩트, 혹은 호기심 갭으로 1초 만에 멈추게 만들기
+   (예: "수분크림 3통째 바꾸고도 속당김 그대로면, 크림이 문제가 아닙니다." / "겨울에 미스트 뿌릴수록 더 건조해지는 이유, 딱 1가지입니다.")
+2. 리듬감: 1~2문장마다 시원하게 줄바꿈. "틀린 습관 vs 진짜 기준" 대비 또는 숫자 3개로 빠르게 읽히게 구성.
+3. DM 공유·저장 트리거: "오늘 밤 세안 후 30초만 체크해 보세요(저장 필수)" 또는 친구 태그/공유 유도.
+4. 인스타그램 캡션(450~750자): 훅 -> 뼈 때리는 원인 -> 오늘 바로 바꿀 3단계 -> 저장/댓글 CTA -> 마지막 줄에 반드시 다음 해시태그만 정확히 포함: {tag_str}
+5. 스레드(Threads) 본문(180~360자, 해시태그 0개): 인스타 글 복붙 금지! 훨씬 짧고 직설적인 구어체(친근한 ~해요/~거든요/~인가요? 톤), 댓글 논쟁/공감 투표 유도("여러분은 A인가요 B인가요?" 또는 "저만 이런 거 아니죠?").
+
+반드시 아래 JSON 형식으로만 응답해라 (마크다운 코드블록 없이 순수 JSON):
+{{"instagram_caption": "...", "threads_text": "..."}}"""
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": system_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.9,
+            "responseMimeType": "application/json",
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        parsed = json.loads(text)
+        ig = str(parsed.get("instagram_caption", "")).strip()
+        th = str(parsed.get("threads_text", "")).strip()[:490]
+        if ig and th:
+            print("[김작가 AI 카피] Gemini 2026 바이럴 카피 생성 완료")
+            return ig, th
+    except Exception as exc:
+        print(f"[김작가 AI 카피] 폴백 사용 ({exc})")
+    return None
+
+
+def build_caption(strategy: dict[str, Any], product_info: dict[str, Any] | None = None) -> tuple[str, list[str]]:
     sel = strategy["selection"]
     topic = sel["chosen_topic"]
     seed = sel["seed"]
-    hook = sel["hook_line"]
-    cta = sel["cta_line"]
     tags = _make_clean_hashtags(topic, seed)
+    cat = (product_info or {}).get("category") or "스킨케어"
 
     caption = (
-        f"{hook}\n\n"
-        f"요즘 '{topic}' 고민으로 검색하는 분들이 정말 많아졌어요.\n"
-        "10년 넘게 수많은 피부를 가까이서 보면서 느낀 건, "
-        "비싼 제품을 여러 개 겹치는 것보다 지금 내 피부 컨디션에 맞는 기본 순서가 먼저라는 점이에요.\n\n"
-        "오늘 바로 점검해 볼 3가지 기준:\n"
-        "1. 세안 직후 당김이 시작되기 전에 가벼운 수분층 먼저 채우기\n"
-        "2. 유분이 많은 부위와 건조한 부위의 크림 양을 다르게 조절하기\n"
-        "3. 바르는 케어와 함께 미지근한 물·수면 리듬으로 회복 컨디션 지키기\n\n"
-        f"{cta}\n"
-        "지금 가장 신경 쓰이는 피부 고민이 있다면 댓글로 편하게 남겨 주세요.\n\n"
+        f"화장품 3통째 바꿨는데도 '{topic}' 그대로면, 제품이 문제가 아닙니다.\n\n"
+        "대부분 더 비싼 크림부터 찾는데,\n"
+        "실제로 무너지는 지점은 딱 3곳이에요.\n\n"
+        "1. 세안 후 물기 마르고 나서 바르기 (이미 수분 절반 날아감)\n"
+        "2. T존·U존 똑같은 양으로 덮기 (유분은 뜨고 속은 당김)\n"
+        f"3. 피부 컨디션 안 보고 {cat} 단계만 겹쳐 바르기\n\n"
+        "오늘 밤 세안 직후 딱 30초만 순서 바꿔 보세요.\n"
+        "내일 아침 화장 먹는 느낌부터 달라집니다.\n\n"
+        "오늘 저녁 바로 써먹으려면 저장해 두고,\n"
+        "지금 1·2·3번 중 내 얘기인 번호 댓글로 남겨 주세요.\n\n"
         + " ".join(tags)
     )
     return caption, tags
 
 
 def build_threads_post(strategy: dict[str, Any], product_info: dict[str, Any]) -> str:
-    """스레드(500자 제한) 알고리즘에 맞춘 짧은 호흡·대화 유도형 본문을 생성합니다."""
+    """스레드(500자 제한) 알고리즘에 맞춘 직설적 반전 훅·댓글 유도형 본문 (폴백)."""
     sel = strategy["selection"]
     topic = sel["chosen_topic"]
-    hook = sel["hook_line"]
-    cat = product_info.get("category") or "스킨케어"
 
     text = (
-        f"{hook}\n\n"
-        f"10년간 에스테틱 현장에서 피부 상담을 하다 보니, 요즘 '{topic}' 이야기가 부쩍 많이 들려요.\n\n"
-        "대부분 제품을 더 사서 해결하려 하시는데, 사실 세안 직후 첫 수분 타이밍이랑 부위별 양 조절만 바꿔도 피부 컨디션이 훨씬 편안해지더라고요.\n\n"
-        f"오늘 저녁엔 {cat} 단계부터 한 번 가볍게 점검해 보시는 건 어때요?\n"
-        "지금 피부에서 제일 신경 쓰이는 고민이 뭐예요?"
+        f"솔직히 '{topic}' 때문에 화장품만 계속 갈아타는 분들 많죠.\n\n"
+        "근데 현장서 보면 제품 탓보다 '세안 직후 30초' 놓쳐서 속당김 오는 경우가 훨씬 많더라고요.\n\n"
+        "세수하고 수건 닦자마자 바로 바르는 편이세요, 아니면 머리 말리고 나중에 바르는 편이세요?\n"
+        "(후자면 오늘 밤만 반대로 해보세요 진짜 달라요)"
     )
     return text[:490]
 
@@ -350,8 +422,15 @@ def build_arin_package(
     sel = strategy["selection"]
     product_info = select_product_asset(sel["chosen_topic"], sel["seed"], strategy["date"])
     prompt = build_image_prompt(strategy, product_info)
-    caption, tags = build_caption(strategy)
-    threads_text = build_threads_post(strategy, product_info)
+    fallback_caption, tags = build_caption(strategy, product_info)
+    fallback_threads = build_threads_post(strategy, product_info)
+
+    ai_pair = generate_viral_copy_with_gemini(strategy, product_info, tags)
+    if ai_pair:
+        caption, threads_text = ai_pair
+    else:
+        caption, threads_text = fallback_caption, fallback_threads
+
     warnings = audit_caption_safety(caption, tags)
 
     # image-generator 최대 3장 제한에 맞춰: 모델 2장 + 실제 제품 1장 자동 구성
