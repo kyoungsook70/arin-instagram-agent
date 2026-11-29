@@ -126,25 +126,76 @@ def _make_clean_hashtags(topic: str, seed: str) -> list[str]:
     return tags
 
 
+def get_nexgen_scale_spec(category: str, product_name: str) -> tuple[str, str]:
+    """실물 사진 기준 넥스젠화장품 5대 패키지 유형별 정확한 크기(cm)와 손 포즈를 반환합니다."""
+    name = unicodedata.normalize("NFC", product_name).lower()
+    cat = unicodedata.normalize("NFC", category)
+
+    # 1) 안개가인 (슬림하고 긴 실버 미스트 보틀)
+    if "안개가인" in name or "미스트" in name or "뿌리는" in name:
+        return (
+            "slim tall cylindrical silver spray mist bottle, about 18-19cm tall and 4cm wide "
+            "(noticeably taller than a human palm, sleek slender proportion)",
+            "Arin holds the bottom half of the tall slim silver mist bottle gently with one hand (or holds the clear cap with the other hand) near chest/collarbone height",
+        )
+
+    # 2) 긴상자 (토마호크 등 가로로 긴 직사각 박스)
+    if "토마호크" in name or "긴상자" in name or "tomahawk" in name:
+        return (
+            "long horizontal rectangular luxury box, about 20-22cm wide and 6-7cm tall "
+            "(roughly 60% of Arin's shoulder width)",
+            "Arin holds both ends of the long rectangular box horizontally in front of her chest with both hands",
+        )
+
+    # 3) 스포이드 병제품 (엔진텐, 아미노에센스, 다이하드 등 콤팩트 사각 스포이드 병)
+    if any(k in name for k in ("엔진텐", "다이하드", "아미노", "병")) or cat in ("세럼", "에센스"):
+        return (
+            "compact square glass dropper bottle, about 9-10cm tall including the dropper cap and 3.5-4cm wide "
+            "(small luxury 30ml bottle, about the height of Arin's cheek to chin, fits neatly inside fingertips)",
+            "Arin holds the small square glass dropper bottle lightly between her thumb and fingertips right beside her cheek",
+        )
+
+    # 4) 1회용 멸균 미니 파우치 / 정사각 멸균 박스 (스파이더크림, 수퍼크림, 재생비비 등)
+    if "파우치" in name or "오일러" in name:
+        return (
+            "tiny square single-use sterile cosmetic sachet pouch, about 5x5cm "
+            "(small enough to pinch lightly between thumb and index finger beside the cheek)",
+            "Arin pinches the tiny 5x5cm square sterile pouch delicately between her thumb and index finger beside her cheek",
+        )
+
+    if cat in ("크림", "비비크림"):
+        return (
+            "compact cube-shaped flip-top skincare box (about 10x10x8cm, fits in one palm) OR its tiny 5x5cm square single-use sterile pouch inside "
+            "— match the exact packaging type shown in the 3rd reference image strictly without enlarging it",
+            "Arin holds the compact palm-sized box with one hand (or delicately pinches the tiny 5x5cm square sterile pouch between fingertips if the reference shows a single pouch)",
+        )
+
+    # 5) 마스크팩 (방패 마스크팩 등)
+    if cat == "마스크팩" or "방패" in name or "마스크" in name:
+        return (
+            "realistic single sheet mask pouch (about 13-15cm wide and 17-19cm tall, or compact box if reference is a box) "
+            "matching the exact packaging shape in the 3rd reference image",
+            "Arin holds the mask pack cleanly near her shoulder/chest with both fingertips so the front design stays flat and undistorted",
+        )
+
+    return (
+        "realistic true-to-life cosmetic package size strictly proportional to Arin's hand and face (never oversized, never tiny)",
+        "Arin holds the product naturally near her cheek or collarbone",
+    )
+
+
 def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -> str:
     sel = strategy["selection"]
     scene = sel["selected_format"]["scene"]
     topic = sel["chosen_topic"]
     if product_info.get("product_file"):
         cat = product_info["category"]
-        scale_guide = {
-            "크림": "realistic true-to-life 50ml cosmetic cream jar size (about 6-7cm wide, fits comfortably in one palm)",
-            "세럼": "realistic true-to-life 30-100ml cosmetic serum/mist bottle size (about 12-15cm tall, fits naturally in one hand)",
-            "에센스": "realistic true-to-life cosmetic essence bottle size (about 12-15cm tall, fits naturally in one hand)",
-            "비비크림": "realistic true-to-life 40-50ml BB cream tube/bottle size (about 11-13cm tall, fits naturally in one hand)",
-            "마스크팩": "realistic true-to-life single sheet mask pouch size (about 14x18cm, held naturally between fingers)",
-        }.get(cat, "realistic true-to-life cosmetic bottle size fitting naturally in one palm")
+        scale_guide, hold_pose = get_nexgen_scale_spec(cat, product_info["product_name"])
         product_clause = (
-            f"Arin is gently holding the EXACT real Nexgen Cosmetics {cat} product "
-            f"('{product_info['product_name']}') from the 3rd reference image naturally in her hand near her "
-            "cheek or collarbone so the product is clearly visible as the hero item in sharp focus. "
-            f"STRICT SCALE LOCK: maintain {scale_guide} relative to Arin's hand and face (never oversized, never tiny). "
-            "Preserve the EXACT bottle shape, cap, color, and original label design from the product reference photo "
+            f"{hold_pose}, featuring the EXACT real Nexgen Cosmetics {cat} product "
+            f"('{product_info['product_name']}') from the 3rd reference image in sharp focus. "
+            f"STRICT REAL-WORLD SCALE LOCK: {scale_guide} relative to Arin's hand and face (never oversized, never tiny). "
+            "Preserve the EXACT packaging shape, cap, color, and original label design from the product reference photo "
             "(do NOT replace it with a generic bottle and do NOT invent extra text). "
         )
     else:
