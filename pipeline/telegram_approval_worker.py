@@ -22,6 +22,7 @@ if str(PIPELINE_DIR) not in sys.path:
 
 from safe_publisher import count_posts_on_date, publish_safely  # noqa: E402
 from telegram_notifier import TelegramClient  # noqa: E402
+from threads_publisher import publish_threads_safely  # noqa: E402
 
 UPLOADER_DIR = PROJECT_ROOT / ".agent" / "skills" / "insta-uploader" / "scripts"
 if str(UPLOADER_DIR) not in sys.path:
@@ -93,8 +94,12 @@ def check_and_publish(target_date: str | None = None) -> int:
         elif any(k in lower for k in REVISE_KEYWORDS):
             decision = "REVISE"
             revise_note = text
+        elif "인스타만" in lower:
+            decision = "APPROVE_INSTA"
+        elif "스레드만" in lower:
+            decision = "APPROVE_THREADS"
         elif any(k in lower for k in APPROVE_KEYWORDS):
-            decision = "APPROVE"
+            decision = "APPROVE_ALL"
             url_match = re.search(r"https://\S+", text)
             if url_match:
                 supplied_url = url_match.group(0).rstrip(".,)")
@@ -179,29 +184,47 @@ def check_and_publish(target_date: str | None = None) -> int:
             best = analyze_best_upload_time(run_dir, target_date=d_obj)
             build_arin_package(run_dir, strategy=strat, best_time=best)
 
-    try:
-        res = publish_safely(run_dir, image_url=final_url, approve=True)
-        pending["date"] = date_str
-        pending["status"] = "PUBLISHED"
-        pending["post_id"] = res.get("post_id")
-        PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+    want_insta = decision in ("APPROVE_ALL", "APPROVE_INSTA")
+    want_threads = decision in ("APPROVE_ALL", "APPROVE_THREADS")
+    threads_text = pending.get("threads_text") or pending.get("caption", "")[:490]
 
-        client.send_message(
-            f"🎉 넥스젠화장품 인스타그램 업로드 완료!\n"
-            f"• 날짜: {date_str}\n"
-            f"• 게시물 ID: {res.get('post_id')}\n"
-            f"• 방식: 공식 Meta Graph API v23.0"
-        )
-        print(f"[승인 워커] 발행 성공: {res.get('post_id')}")
-        return 0
-    except Exception as exc:
-        client.send_message(
-            f"⚠️ 승인 확인되었으나 발행을 완료하지 못했습니다:\n{exc}\n\n"
-            "GitHub Secrets에 GEMINI_API_KEY와 CLOUDINARY_URL을 등록하시거나, "
-            "'승인 https://이미지주소' 형식으로 보내주세요."
-        )
-        print(f"[승인 워커] 발행 실패: {exc}", file=sys.stderr)
-        return 1
+    lines: list[str] = [f"🎉 넥스젠화장품 발행 결과 ({date_str})"]
+    any_ok = False
+    errors: list[str] = []
+
+    if want_insta:
+        try:
+            res = publish_safely(run_dir, image_url=final_url, approve=True)
+            pending["post_id"] = res.get("post_id")
+            lines.append(f"• 인스타그램: 업로드 완료 (ID: {res.get('post_id')})")
+            any_ok = True
+        except Exception as exc:
+            errors.append(f"인스타그램 실패: {exc}")
+            lines.append(f"• 인스타그램: 실패 ({exc})")
+
+    if want_threads:
+        try:
+            t_res = publish_threads_safely(date_str=date_str, text=threads_text, image_url=final_url)
+            if t_res.get("status") == "PUBLISHED":
+                pending["threads_post_id"] = t_res.get("post_id")
+                lines.append(f"• 스레드(Threads): 업로드 완료 (ID: {t_res.get('post_id')})")
+                any_ok = True
+            else:
+                lines.append(f"• 스레드(Threads): {t_res.get('message')}")
+        except Exception as exc:
+            errors.append(f"스레드 실패: {exc}")
+            lines.append(f"• 스레드(Threads): 실패 ({exc})")
+
+    pending["date"] = date_str
+    pending["last_update_id"] = newest_update_id
+    if any_ok:
+        pending["status"] = "PUBLISHED"
+    PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    client.send_message("\n".join(lines))
+    print("\n".join(lines))
+    return 0 if any_ok or not errors else 1
 
 
 if __name__ == "__main__":

@@ -227,6 +227,7 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
     pending = {
         "date": date_str,
         "caption": pkg["caption"],
+        "threads_text": pkg.get("threads_text", ""),
         "hashtags": pkg["hashtags"],
         "image_prompt": pkg.get("image_prompt", ""),
         "anchor_images": pkg.get("anchor_images", []),

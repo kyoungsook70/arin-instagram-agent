@@ -239,6 +239,23 @@ def build_caption(strategy: dict[str, Any]) -> tuple[str, list[str]]:
     return caption, tags
 
 
+def build_threads_post(strategy: dict[str, Any], product_info: dict[str, Any]) -> str:
+    """스레드(500자 제한) 알고리즘에 맞춘 짧은 호흡·대화 유도형 본문을 생성합니다."""
+    sel = strategy["selection"]
+    topic = sel["chosen_topic"]
+    hook = sel["hook_line"]
+    cat = product_info.get("category") or "스킨케어"
+
+    text = (
+        f"{hook}\n\n"
+        f"10년간 에스테틱 현장에서 피부 상담을 하다 보니, 요즘 '{topic}' 이야기가 부쩍 많이 들려요.\n\n"
+        "대부분 제품을 더 사서 해결하려 하시는데, 사실 세안 직후 첫 수분 타이밍이랑 부위별 양 조절만 바꿔도 피부 컨디션이 훨씬 편안해지더라고요.\n\n"
+        f"오늘 저녁엔 {cat} 단계부터 한 번 가볍게 점검해 보시는 건 어때요?\n"
+        "지금 피부에서 제일 신경 쓰이는 고민이 뭐예요?"
+    )
+    return text[:490]
+
+
 def audit_caption_safety(caption: str, tags: list[str]) -> list[str]:
     warnings: list[str] = []
     if len(tags) > 5:
@@ -334,6 +351,7 @@ def build_arin_package(
     product_info = select_product_asset(sel["chosen_topic"], sel["seed"], strategy["date"])
     prompt = build_image_prompt(strategy, product_info)
     caption, tags = build_caption(strategy)
+    threads_text = build_threads_post(strategy, product_info)
     warnings = audit_caption_safety(caption, tags)
 
     # image-generator 최대 3장 제한에 맞춰: 모델 2장 + 실제 제품 1장 자동 구성
@@ -357,6 +375,7 @@ def build_arin_package(
         "image_file": image_file,
         "image_prompt": prompt,
         "caption": caption,
+        "threads_text": threads_text,
         "hashtags": tags,
         "safety_warnings": warnings,
         "recommended_upload_kst": best_time["recommended_kst"],
@@ -368,6 +387,7 @@ def build_arin_package(
         json.dumps(package, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     (output_dir / "03_caption.txt").write_text(caption + "\n", encoding="utf-8")
+    (output_dir / "03_threads.txt").write_text(threads_text + "\n", encoding="utf-8")
     (output_dir / "03_image_prompt.txt").write_text(prompt + "\n", encoding="utf-8")
     render_preview_html(output_dir, strategy, best_time, package)
     return package
