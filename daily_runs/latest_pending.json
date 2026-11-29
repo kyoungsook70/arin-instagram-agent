@@ -7,6 +7,12 @@
     "#넥스젠화장품",
     "#스킨케어루틴"
   ],
+  "image_prompt": "Photorealistic 4:5 vertical editorial Instagram photograph (1080x1350) of the exact same Korean woman in her early-to-mid 20s from the reference anchors (Arin): soft oval face, natural thin double eyelids, dark brown eyes, straight-arched eyebrows, smooth nose bridge, MLBB coral-rose lips, clear luminous light-ivory skin with subtle natural dewy skincare glow, dark brown loose wavy long hair past chest. Concept inspired by '수부지 스킨케어': bright morning bathroom vanity with soft natural sunlight, clean glass skincare bottle, fresh hydrated skin. Arin holds the bottom half of the tall slim silver mist bottle gently with one hand (or holds the clear cap with the other hand) near chest/collarbone height, featuring the EXACT real Nexgen Cosmetics 세럼 product ('뿌리는세럼_안개가인1') from the 3rd reference image in sharp focus. STRICT REAL-WORLD SCALE LOCK: slim tall cylindrical silver spray mist bottle, about 18-19cm tall and 4cm wide (noticeably taller than a human palm, sleek slender proportion) relative to Arin's hand and face (never oversized, never tiny). Preserve the EXACT packaging shape, cap, color, and original label design from the product reference photo (do NOT replace it with a generic bottle and do NOT invent extra text). Shot on 35mm DSLR lens, soft natural daylight, shallow depth of field, authentic skin texture (no plastic AI over-smoothing), clean minimalist luxury skincare brand mood for Nexgen Cosmetics. STRICT RULES: zero watermarks, no Genspark mark, zero extra overlay text.",
+  "anchor_images": [
+    "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/model/laura_training_01.jpg",
+    "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/model/01_bright_smile_portrait.png",
+    "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/products_cloud/세럼/뿌리는세럼_안개가인1.jpg"
+  ],
   "public_image_url": null,
   "recommended_upload_kst": "2026-11-30T11:24:00+09:00",
   "safety_warnings": [],
