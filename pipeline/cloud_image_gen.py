@@ -122,7 +122,15 @@ def generate_image_with_gemini(
 
 def upload_to_cloudinary(image_path: Path, cloudinary_url: str) -> str:
     """CLOUDINARY_URL(cloudinary://api_key:api_secret@cloud_name)로 서명 업로드해 HTTPS URL 반환."""
-    parsed = urllib.parse.urlparse(cloudinary_url.strip())
+    raw = cloudinary_url.strip()
+    if raw.startswith("CLOUDINARY_URL="):
+        raw = raw.split("=", 1)[1].strip().strip('"').strip("'")
+    if "<your_api_secret>" in raw or "<" in raw:
+        raise ValueError(
+            "CLOUDINARY_URL에 '<your_api_secret>' 자리표시자가 그대로 들어 있습니다. "
+            "Cloudinary API Keys 화면에서 눈(👁️) 아이콘을 눌러 실제 API Secret을 확인해 바꿔 넣어주세요."
+        )
+    parsed = urllib.parse.urlparse(raw)
     if parsed.scheme != "cloudinary" or not parsed.username or not parsed.password or not parsed.hostname:
         raise ValueError(
             "CLOUDINARY_URL 형식이 올바르지 않습니다. (예: cloudinary://API_KEY:API_SECRET@CLOUD_NAME)"
