@@ -18,5 +18,6 @@
   "recommended_upload_kst": "2026-12-01T11:43:00+09:00",
   "safety_warnings": [],
   "image_gen_error": "Cloudinary 오류: HTTP Error 401: Unauthorized",
-  "status": "WAITING_APPROVAL"
+  "status": "WAITING_APPROVAL",
+  "last_update_id": 861529524
 }
