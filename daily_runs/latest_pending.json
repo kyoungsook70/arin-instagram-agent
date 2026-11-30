@@ -14,10 +14,9 @@
     "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/model/01_bright_smile_portrait.png",
     "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/products_cloud/세럼/뿌리는세럼_안개가인1.jpg"
   ],
-  "public_image_url": null,
+  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796038206/nexgen-arin-daily/eb44wxduqcjcr9bf8fj5.jpg",
   "recommended_upload_kst": "2026-12-01T11:43:00+09:00",
   "safety_warnings": [],
-  "image_gen_error": "Cloudinary 오류: HTTP Error 401: Unauthorized",
-  "status": "WAITING_APPROVAL",
-  "last_update_id": 861529524
+  "image_gen_error": null,
+  "status": "WAITING_APPROVAL"
 }
