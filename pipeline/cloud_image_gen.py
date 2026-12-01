@@ -216,22 +216,47 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
     else:
         print("[클라우드 이미지] GEMINI_API_KEY 미설정 -> 이미지 생성 건너뜀")
 
-    public_url: str | None = pkg.get("public_image_url")
-    if local_img_path and cloudinary_url:
+    # 캐러셀 3장 생성 (1: 아린+훅 커버 / 2: 실제 원본 제품 컷 / 3: 저장용 루틴 카드)
+    carousel_files: list[str] = []
+    if local_img_path and local_img_path.is_file():
         try:
-            public_url = upload_to_cloudinary(local_img_path, cloudinary_url)
-            pkg["public_image_url"] = public_url
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from carousel_builder import build_carousel_slides
+
+            strat_path = run_dir / "01_trend_strategy.json"
+            topic = "스킨케어"
+            if strat_path.is_file():
+                topic = json.loads(strat_path.read_text(encoding="utf-8")).get("selection", {}).get("chosen_topic", "스킨케어")
+            slides = build_carousel_slides(run_dir=run_dir, hero_image=local_img_path, pkg=pkg, topic=topic)
+            carousel_files = [str(s) for s in slides]
+            pkg["carousel_files"] = carousel_files
+        except Exception as exc:
+            image_gen_error = (image_gen_error + " / " if image_gen_error else "") + f"캐러셀 생성 오류: {exc}"
+            print(f"[캐러셀] 생성 건너뜀: {exc}")
+
+    public_url: str | None = pkg.get("public_image_url")
+    public_urls: list[str] = []
+    targets_to_upload = [Path(p) for p in carousel_files] if carousel_files else ([local_img_path] if local_img_path else [])
+    if targets_to_upload and cloudinary_url:
+        try:
+            for t_path in targets_to_upload:
+                u = upload_to_cloudinary(t_path, cloudinary_url)
+                public_urls.append(u)
+            if public_urls:
+                public_url = public_urls[0]
+                pkg["public_image_url"] = public_url
+                pkg["public_image_urls"] = public_urls
         except Exception as exc:
             image_gen_error = (image_gen_error + " / " if image_gen_error else "") + f"Cloudinary 오류: {exc}"
             print(f"[Cloudinary] 업로드 건너뜀: {exc}")
-    elif local_img_path and not cloudinary_url:
+    elif targets_to_upload and not cloudinary_url:
         print("[Cloudinary] CLOUDINARY_URL 미설정 -> 공개 URL 업로드 건너뜀")
 
     if image_gen_error:
         pkg["image_gen_error"] = image_gen_error
     pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 승인 워커가 별도 GitHub Actions 실행에서 읽을 수 있도록 1KB 상태 파일 저장
+    # 승인 워커가 별도 GitHub Actions 실행에서 읽을 수 있도록 상태 파일 저장
     pending = {
         "date": date_str,
         "caption": pkg["caption"],
@@ -239,7 +264,9 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
         "hashtags": pkg["hashtags"],
         "image_prompt": pkg.get("image_prompt", ""),
         "anchor_images": pkg.get("anchor_images", []),
+        "product_asset": pkg.get("product_asset", {}),
         "public_image_url": public_url,
+        "public_image_urls": public_urls,
         "recommended_upload_kst": pkg.get("recommended_upload_kst"),
         "safety_warnings": pkg.get("safety_warnings", []),
         "image_gen_error": image_gen_error,

@@ -149,12 +149,19 @@ def send_daily_report(run_dir: Path) -> bool:
     )
 
     client = TelegramClient(token, chat_id)
-    img_file = pkg.get("image_file")
-    if img_file and Path(img_file).is_file():
-        client.send_photo_file(
-            Path(img_file),
-            caption=f"[{pkg['date']}] {topic} · 추천시각 {rec_time}",
-        )
+    carousel_files = [Path(p) for p in (pkg.get("carousel_files") or []) if Path(p).is_file()]
+    if carousel_files:
+        labels = ["[1/3] 커버 (아린 + 훅)", "[2/3] 실제 넥스젠 제품 컷", "[3/3] 저장용 루틴 카드"]
+        for idx, slide_path in enumerate(carousel_files):
+            lbl = labels[idx] if idx < len(labels) else f"[{idx+1}/{len(carousel_files)}]"
+            client.send_photo_file(slide_path, caption=f"{lbl} · {topic}")
+    else:
+        img_file = pkg.get("image_file")
+        if img_file and Path(img_file).is_file():
+            client.send_photo_file(
+                Path(img_file),
+                caption=f"[{pkg['date']}] {topic} · 추천시각 {rec_time}",
+            )
     client.send_message(header)
     print(f"[텔레그램] 데일리 보고서 전송 완료 (chat_id={chat_id})")
     return True

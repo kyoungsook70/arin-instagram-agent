@@ -231,9 +231,12 @@ def check_and_publish(target_date: str | None = None) -> int:
 
     if want_insta:
         try:
-            res = publish_safely(run_dir, image_url=final_url, approve=True)
+            carousel_urls = pending.get("public_image_urls") if pending.get("date") == date_str else None
+            res = publish_safely(run_dir, image_url=final_url, image_urls=carousel_urls, approve=True)
             pending["post_id"] = res.get("post_id")
-            lines.append(f"• 인스타그램: 업로드 완료 (ID: {res.get('post_id')})")
+            fmt = res.get("media_format", "IMAGE")
+            cnt = res.get("slide_count", 1)
+            lines.append(f"• 인스타그램({fmt} {cnt}장): 업로드 완료 (ID: {res.get('post_id')})")
             any_ok = True
         except Exception as exc:
             errors.append(f"인스타그램 실패: {exc}")

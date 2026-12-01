@@ -177,6 +177,46 @@ class InstaUploader:
         self.wait_for_processing(creation_id)
         return self.publish_container(creation_id)
 
+    def upload_carousel(self, image_urls: list[str], caption: str = "") -> str:
+        """공식 Meta Graph API v23.0 캐러셀(2~10장) 발행."""
+        if len(image_urls) < 2:
+            return self.upload_image(image_urls[0], caption=caption)
+
+        child_ids: list[str] = []
+        for idx, img_url in enumerate(image_urls[:10], 1):
+            print(f"📦 캐러셀 슬라이드 {idx}/{len(image_urls)} 등록 중...")
+            res = self._request(
+                "POST",
+                f"{self.base_url}/media",
+                data={
+                    "image_url": img_url,
+                    "is_carousel_item": "true",
+                    "access_token": self.token,
+                },
+            )
+            cid = res.get("id")
+            if not cid:
+                raise InstaAPIError(res)
+            self.wait_for_processing(cid)
+            child_ids.append(cid)
+
+        print(f"📚 캐러셀 부모 컨테이너 생성 중... ({len(child_ids)}장)")
+        parent_res = self._request(
+            "POST",
+            f"{self.base_url}/media",
+            data={
+                "media_type": "CAROUSEL",
+                "children": ",".join(child_ids),
+                "caption": caption,
+                "access_token": self.token,
+            },
+        )
+        parent_id = parent_res.get("id")
+        if not parent_id:
+            raise InstaAPIError(parent_res)
+        self.wait_for_processing(parent_id)
+        return self.publish_container(parent_id)
+
     def upload_reel(self, video_url: str, caption: str = "") -> str:
         creation_id = self.create_container(video_url, caption=caption, media_type="REELS")
         self.wait_for_processing(creation_id, timeout_sec=300, poll_interval=10)

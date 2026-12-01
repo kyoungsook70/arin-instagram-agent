@@ -89,6 +89,7 @@ def resolve_public_image_url(image_url: str | None, image_file: str | None) -> s
 def publish_safely(
     run_dir: Path,
     image_url: str | None = None,
+    image_urls: list[str] | None = None,
     approve: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
@@ -122,13 +123,19 @@ def publish_safely(
         }
 
     load_dotenv(PROJECT_ROOT / ".env")
-    resolved_url = resolve_public_image_url(image_url, pkg.get("image_file"))
+
+    valid_carousel = [u for u in (image_urls or pkg.get("public_image_urls") or []) if isinstance(u, str) and u.startswith("https://")]
+    if len(valid_carousel) >= 2:
+        resolved_urls = valid_carousel
+    else:
+        resolved_urls = [resolve_public_image_url(image_url, pkg.get("image_file"))]
 
     if dry_run:
         return {
             "status": "DRY_RUN_OK",
             "date": date_str,
-            "image_url": resolved_url,
+            "media_format": "CAROUSEL" if len(resolved_urls) >= 2 else "IMAGE",
+            "image_urls": resolved_urls,
             "caption_len": len(pkg["caption"]),
             "hashtags": pkg["hashtags"],
         }
@@ -139,14 +146,22 @@ def publish_safely(
         raise RuntimeError(".env에 INSTAGRAM_ACCOUNT_ID와 INSTAGRAM_ACCESS_TOKEN이 필요합니다.")
 
     uploader = InstaUploader(account_id=account_id, access_token=access_token)
-    post_id = uploader.upload_image(image_url=resolved_url, caption=pkg["caption"])
+    if len(resolved_urls) >= 2:
+        post_id = uploader.upload_carousel(image_urls=resolved_urls, caption=pkg["caption"])
+        media_format = "CAROUSEL"
+    else:
+        post_id = uploader.upload_image(image_url=resolved_urls[0], caption=pkg["caption"])
+        media_format = "IMAGE"
 
     record = {
         "date": date_str,
+        "platform": "instagram",
+        "media_format": media_format,
+        "slide_count": len(resolved_urls),
         "published_at_kst": dt.datetime.now(KST).isoformat(),
         "method": "meta_graph_api_v23",
         "post_id": post_id,
-        "image_url": resolved_url,
+        "image_urls": resolved_urls,
         "topic": pkg.get("hashtags", []),
         "status": "PUBLISHED",
     }

@@ -49,8 +49,10 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Pillow for exact 4:5 crop
-        run: python3 -m pip install --quiet pillow
+      - name: Install Pillow and Korean CJK font for 3-slide Carousel
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          python3 -m pip install --quiet pillow
 
       - name: Run Kim Writer x Arin Daily Pipeline
         id: run_pipeline
