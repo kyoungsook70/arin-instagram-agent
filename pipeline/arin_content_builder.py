@@ -14,6 +14,7 @@ import json
 import os
 import re
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -218,12 +219,30 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
     )
 
 
+VOICE_GUIDE_FILE = PROJECT_ROOT / "assets" / "model" / "ARIN_VOICE.md"
+PRODUCTS_KB_FILE = PROJECT_ROOT / "assets" / "products" / "PRODUCTS_KB.md"
+
+
+def _read_optional_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    except Exception:
+        return ""
+
+
+def _friendly_product_label(product_info: dict[str, Any]) -> str:
+    raw = unicodedata.normalize("NFC", str(product_info.get("product_name") or ""))
+    raw = re.sub(r"\d+$", "", raw).replace("_", " ").strip()
+    return raw or str(product_info.get("category") or "넥스젠 스킨케어")
+
+
 def generate_viral_copy_with_gemini(
     strategy: dict[str, Any],
     product_info: dict[str, Any],
     tags: list[str],
-) -> tuple[str, str] | None:
-    """Gemini로 2026년 진짜 요즘 인스타·스레드 감성(짧고 툭 던지는 구어체)의 글을 매일 새로 생성합니다."""
+    extra_instruction: str = "",
+) -> tuple[str, str, str] | None:
+    """Gemini로 아린이 1인칭 데일리 리뷰(인스타 캡션 + 스레드 본문)를 매일 새로 생성합니다."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
@@ -232,44 +251,53 @@ def generate_viral_copy_with_gemini(
     topic = sel["chosen_topic"]
     candidates = [c["term"] for c in sel.get("top_candidates", [])[:5]]
     product_cat = product_info.get("category") or "스킨케어"
-    product_name = product_info.get("product_name") or "넥스젠 제품"
+    product_label = _friendly_product_label(product_info)
     short_tags = " ".join(tags[:3])
 
-    system_prompt = f"""너는 2026년 한국에서 가장 감각적인 뷰티 브랜드(넥스젠화장품)의 인스타그램·스레드 에디터다.
-오늘 트렌드 키워드: {topic} (연관: {', '.join(candidates)})
-오늘 사진 속 실제 제품: {product_cat} / {product_name}
+    voice_guide = _read_optional_text(VOICE_GUIDE_FILE)
+    products_kb = _read_optional_text(PRODUCTS_KB_FILE)
+    extra_block = f"\n[사용자 추가 수정 요청]\n{extra_instruction}\n" if extra_instruction else ""
 
-[절대 금지 — 10년 전 촌스러운 스타일]
-- "1. ~ 2. ~ 3. ~" 번호 매겨서 가르치는 강의록·체크리스트 금지!
-- "저장해 두고 댓글로 남겨 주세요", "공유해 보세요", "꿀팁", "강력 추천", "요즘 ~ 고민 많으시죠?" 금지!
-- "10년 넘게...", "에스테틱에서..." 같은 자기소개·훈계조 금지!
-- 길고 빽빽한 설명문, 이모지 남발, 느낌표 남발 금지!
+    system_prompt = f"""너는 넥스젠화장품의 20대 모델 '아린(Arin)' 본인이다.
+오늘 네가 직접 찍은 화보 사진과 함께 인스타그램 피드와 스레드에 올릴 **1인칭 데일리 리뷰**를 작성해라.
 
-[2026년 요즘 실제로 터지는 스타일 — 반드시 이 톤으로]
-1. 인스타그램 캡션 (120~240자, 아주 짧고 시크하게 4~6줄):
-   - 사진이 주인공이므로 글은 짧고 임팩트 있게!
-   - 친구한테 툭 던지는 솔직한 관찰/반전 한 줄로 시작 ("~라는 말, 반은 맞고 반은 틀림.", "파데 바꾸기 전에 이거부터 체크해 봐요.")
-   - 제품 이름이나 제형을 광고 같지 않게 자연스럽게 한 줄만 녹이기
-   - 마지막 줄에 해시태그 딱 3개만: {short_tags}
+[아린 보이스 가이드]
+{voice_guide}
 
-2. 스레드(Threads) 본문 (90~200자, 해시태그 0개):
-   - 인스타 복붙 절대 금지!
-   - 진짜 사람이 폰으로 툭 써서 올린 것 같은 날것의 2~4줄 ("~나만 그런 거 아니죠?", "이거 알고 나니까 아까웠음", "~임 / ~거든요" 자연스러운 요즘 구어체)
-   - 가르치지 말고, 공감이 터져서 댓글을 안 달 수 없게 한 줄로 끝내기
+[넥스젠화장품 실제 제품 정보]
+{products_kb}
 
-반드시 순수 JSON만 출력해라:
+[오늘의 포스팅 조건]
+- 오늘 트렌드 키워드: {topic} (연관 키워드: {', '.join(candidates)})
+- 오늘 사진 속 실제 제품: {product_cat} / {product_label}
+- 인스타그램 마지막 줄에 넣을 해시태그 (딱 3개만): {short_tags}
+{extra_block}
+[작성 체크리스트]
+1. 인스타그램 캡션(160~300자, 4~6줄):
+   - 아린이가 촬영 전 아침·히터 바람·저녁 세안 등 실제 일상 순간에서 이 제품({product_label})을 써본 솔직하고 감각적인 1인칭 느낌.
+   - 넥스젠 제품의 진짜 장점(제형·무방부제 멸균·촉촉함 등)을 광고 같지 않게 자연스럽게 녹이기.
+   - 거친 음슴체(~안 됨, ~달라짐), 번호 목록(1. 2. 3.), "저장·댓글 남겨주세요" 구걸 멘트 절대 금지.
+   - 마지막 줄에 반드시 {short_tags} 포함.
+2. 스레드(Threads) 본문(100~220자, 해시태그 0개):
+   - 인스타그램 캡션과 문장을 절대 겹치지 않게 새로 쓰기.
+   - 아린이가 폰으로 방금 생각난 듯 가볍게 툭 올린 2~4줄 일상 수다 + 자연스러운 공감 질문 1개.
+
+반드시 마크다운 없이 아래 순수 JSON만 반환해라:
 {{"instagram_caption": "...", "threads_text": "..."}}"""
 
-    payload = {
-        "contents": [{"parts": [{"text": system_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.95,
-            "responseMimeType": "application/json",
-        },
-    }
-    body = json.dumps(payload).encode("utf-8")
-
     for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        gen_cfg: dict[str, Any] = {
+            "temperature": 0.9,
+            "responseMimeType": "application/json",
+        }
+        if model.startswith("gemini-2.5"):
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = {
+            "contents": [{"parts": [{"text": system_prompt}]}],
+            "generationConfig": gen_cfg,
+        }
+        body = json.dumps(payload).encode("utf-8")
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={urllib.parse.quote(api_key)}"
@@ -283,14 +311,20 @@ def generate_viral_copy_with_gemini(
             parts = data["candidates"][0]["content"]["parts"]
             raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
             raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text).strip()
+            match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+            if match:
+                raw_text = match.group(0)
             parsed = json.loads(raw_text)
             ig = str(parsed.get("instagram_caption", "")).strip()
             th = str(parsed.get("threads_text", "")).strip()[:490]
             if ig and th:
-                print(f"[김작가 AI 카피] {model} 2026 트렌디 카피 생성 완료")
-                return ig, th
+                print(f"[아린 AI 카피] {model} 1인칭 데일리 리뷰 생성 완료")
+                return ig, th, model
+        except urllib.error.HTTPError as exc:
+            err_detail = exc.read().decode("utf-8", errors="replace")[:300]
+            print(f"[아린 AI 카피] {model} HTTP {exc.code}: {err_detail}")
         except Exception as exc:
-            print(f"[김작가 AI 카피] {model} 실패: {exc}")
+            print(f"[아린 AI 카피] {model} 실패: {exc}")
     return None
 
 
@@ -299,28 +333,27 @@ def build_caption(strategy: dict[str, Any], product_info: dict[str, Any] | None 
     topic = sel["chosen_topic"]
     seed = sel["seed"]
     tags = _make_clean_hashtags(topic, seed)[:3]
-    cat = (product_info or {}).get("category") or "세럼"
+    label = _friendly_product_label(product_info or {})
 
     caption = (
-        f"'{topic}', 비싼 크림으로 덮는다고 해결 안 됨.\n\n"
-        "겉에만 번들거리고 속은 계속 당기는 날엔\n"
-        f"파데 바꾸기 전에 세안 직후 {cat} 한 겹부터 바꿔봐요.\n\n"
-        "화장 뜨는 오후 3시가 제일 먼저 달라짐.\n\n"
+        f"요즘 촬영장 히터 바람이 너무 건조해서 아침마다 {topic} 신경이 쓰이더라고요.\n\n"
+        f"파우치에 챙겨 다니는 {label}으로 가볍게 수분감만 채워줬는데,\n"
+        "겉돌지 않고 촉촉하게 정리되니까 오후까지 피부가 훨씬 편안해요.\n\n"
+        "겨울엔 무겁게 여러 번 덧바르기보다 내 피부에 딱 맞는 한 단계가 제일 오래 가는 것 같아요.\n\n"
         + " ".join(tags)
     )
     return caption, tags
 
 
 def build_threads_post(strategy: dict[str, Any], product_info: dict[str, Any]) -> str:
-    """스레드(500자 제한) 진짜 요즘 구어체·짧은 공감형 폴백."""
-    sel = strategy["selection"]
-    topic = sel["chosen_topic"]
+    """아린이 1인칭 스레드 데일리 수다 폴백 (해시태그 0개)."""
+    label = _friendly_product_label(product_info)
 
     text = (
-        f"솔직히 '{topic}' 고민할 때\n"
-        "좋다는 크림만 계속 쟁이다가 화장대만 터져나간 사람 나뿐인가요.\n\n"
-        "결국 바르는 개수가 아니라 씻고 나온 직후 30초가 전부였음.\n"
-        "어제부터 순서만 바꿨는데 아침 피부결이 확실히 다르네요."
+        "겨울 히터 아래 오래 있으면 피부 당김부터 바로 올라오지 않나요?\n\n"
+        f"요즘은 수정 화장하기 전에 {label}부터 가볍게 올려주고 있는데\n"
+        "화장이 들뜨는 느낌이 확실히 덜해서 계속 손이 가더라고요.\n\n"
+        "다들 요즘처럼 건조한 날 가방에 꼭 챙겨 다니는 피부 템 하나씩 있으세요?"
     )
     return text[:490]
 
@@ -422,11 +455,11 @@ def build_arin_package(
     fallback_caption, tags = build_caption(strategy, product_info)
     fallback_threads = build_threads_post(strategy, product_info)
 
-    ai_pair = generate_viral_copy_with_gemini(strategy, product_info, tags)
-    if ai_pair:
-        caption, threads_text = ai_pair
+    ai_triple = generate_viral_copy_with_gemini(strategy, product_info, tags)
+    if ai_triple:
+        caption, threads_text, copy_source = ai_triple
     else:
-        caption, threads_text = fallback_caption, fallback_threads
+        caption, threads_text, copy_source = fallback_caption, fallback_threads, "fallback"
 
     warnings = audit_caption_safety(caption, tags)
 
@@ -444,6 +477,7 @@ def build_arin_package(
         "date": strategy["date"],
         "agent": "아린이 (Arin · Fixed Model Image & Copy Agent)",
         "brand": "넥스젠화장품",
+        "copy_source": copy_source,
         "aspect_ratio": "4:5",
         "resolution": "1080x1350",
         "product_asset": product_info,

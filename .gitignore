@@ -21,10 +21,12 @@ outputs/
 # Keep heavy original product photos local; GitHub cloud uses lightweight assets/products_cloud/
 assets/products/*
 !assets/products/PRODUCTS_GUIDE.md
+!assets/products/PRODUCTS_KB.md
 
-# Keep repository lightweight: track only MODEL_PROFILE.md and 4 core anchor images
+# Keep repository lightweight: track only MODEL_PROFILE.md, ARIN_VOICE.md and 4 core anchor images
 assets/model/*
 !assets/model/MODEL_PROFILE.md
+!assets/model/ARIN_VOICE.md
 !assets/model/laura_training_01.jpg
 !assets/model/01_bright_smile_portrait.png
 !assets/model/03_peaceful_closeup.png

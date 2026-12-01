@@ -91,6 +91,9 @@ def check_and_publish(target_date: str | None = None) -> int:
         lower = text.lower()
         if any(k in lower for k in CANCEL_KEYWORDS):
             decision = "CANCEL"
+        elif lower.startswith("글수정") or "글 다시" in lower or "캡션 수정" in lower:
+            decision = "REVISE_COPY"
+            revise_note = text
         elif any(k in lower for k in REVISE_KEYWORDS):
             decision = "REVISE"
             revise_note = text
@@ -106,6 +109,40 @@ def check_and_publish(target_date: str | None = None) -> int:
 
     if decision is None:
         print(f"[승인 워커] {date_str} 아직 새 명령 없음 (대기 중)")
+        return 0
+
+    if decision == "REVISE_COPY":
+        from arin_content_builder import generate_viral_copy_with_gemini, select_product_asset
+        from kim_trend_strategist import run_trend_strategy
+
+        run_dir = PROJECT_ROOT / "daily_runs" / date_str
+        d_obj = dt.date.fromisoformat(date_str)
+        strat = run_trend_strategy(run_dir, today=d_obj)
+        sel = strat["selection"]
+        product_info = select_product_asset(sel["chosen_topic"], sel["seed"], date_str)
+        tags = pending.get("hashtags") or ["#넥스젠화장품", "#스킨케어", "#피부컨디션"]
+        ai_triple = generate_viral_copy_with_gemini(
+            strat, product_info, tags, extra_instruction=revise_note or ""
+        )
+        if not ai_triple:
+            client.send_message("⚠️ 글 재생성에 실패했습니다. 잠시 후 다시 '글수정 ...'으로 요청해 주세요.")
+            return 1
+        new_ig, new_th, model_used = ai_triple
+        pending["date"] = date_str
+        pending["caption"] = new_ig
+        pending["threads_text"] = new_th
+        pending["last_update_id"] = newest_update_id
+        pending["status"] = "WAITING_APPROVAL"
+        PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+        PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        client.send_message(
+            f"✍️ 아린이 글 수정 완료! ({model_used})\n\n"
+            f"--- 인스타그램 캡션 ---\n{new_ig}\n\n"
+            f"--- 스레드 본문 ---\n{new_th}\n\n"
+            f"마음에 드시면 '승인', 다시 고치려면 '글수정 ...'을 보내주세요."
+        )
+        print(f"[승인 워커] 글 재생성 완료 ({model_used})")
         return 0
 
     if decision == "REVISE":
