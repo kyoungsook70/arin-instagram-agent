@@ -1,21 +1,20 @@
 {
-  "date": "2026-11-30",
-  "caption": "화장품 3통째 바꿨는데도 '수부지 스킨케어' 그대로면, 제품이 문제가 아닙니다.\n\n대부분 더 비싼 크림부터 찾는데,\n실제로 무너지는 지점은 딱 3곳이에요.\n\n1. 세안 후 물기 마르고 나서 바르기 (이미 수분 절반 날아감)\n2. T존·U존 똑같은 양으로 덮기 (유분은 뜨고 속은 당김)\n3. 피부 컨디션 안 보고 세럼 단계만 겹쳐 바르기\n\n오늘 밤 세안 직후 딱 30초만 순서 바꿔 보세요.\n내일 아침 화장 먹는 느낌부터 달라집니다.\n\n오늘 저녁 바로 써먹으려면 저장해 두고,\n지금 1·2·3번 중 내 얘기인 번호 댓글로 남겨 주세요.\n\n#수부지스킨케어 #피부컨디션 #넥스젠화장품 #스킨케어루틴",
-  "threads_text": "솔직히 '수부지 스킨케어' 때문에 화장품만 계속 갈아타는 분들 많죠.\n\n근데 현장서 보면 제품 탓보다 '세안 직후 30초' 놓쳐서 속당김 오는 경우가 훨씬 많더라고요.\n\n세수하고 수건 닦자마자 바로 바르는 편이세요, 아니면 머리 말리고 나중에 바르는 편이세요?\n(후자면 오늘 밤만 반대로 해보세요 진짜 달라요)",
+  "date": "2026-12-01",
+  "caption": "'수부지 스킨케어 루틴', 비싼 크림으로 덮는다고 해결 안 됨.\n\n겉에만 번들거리고 속은 계속 당기는 날엔\n파데 바꾸기 전에 세안 직후 세럼 한 겹부터 바꿔봐요.\n\n화장 뜨는 오후 3시가 제일 먼저 달라짐.\n\n#수부지스킨케어루틴 #수부지스킨케어 #피부컨디션",
+  "threads_text": "솔직히 '수부지 스킨케어 루틴' 고민할 때\n좋다는 크림만 계속 쟁이다가 화장대만 터져나간 사람 나뿐인가요.\n\n결국 바르는 개수가 아니라 씻고 나온 직후 30초가 전부였음.\n어제부터 순서만 바꿨는데 아침 피부결이 확실히 다르네요.",
   "hashtags": [
+    "#수부지스킨케어루틴",
     "#수부지스킨케어",
-    "#피부컨디션",
-    "#넥스젠화장품",
-    "#스킨케어루틴"
+    "#피부컨디션"
   ],
-  "image_prompt": "Photorealistic 4:5 vertical editorial Instagram photograph (1080x1350) of the exact same Korean woman in her early-to-mid 20s from the reference anchors (Arin): soft oval face, natural thin double eyelids, dark brown eyes, straight-arched eyebrows, smooth nose bridge, MLBB coral-rose lips, clear luminous light-ivory skin with subtle natural dewy skincare glow, dark brown loose wavy long hair past chest. Concept inspired by '수부지 스킨케어': bright morning bathroom vanity with soft natural sunlight, clean glass skincare bottle, fresh hydrated skin. Arin holds the bottom half of the tall slim silver mist bottle gently with one hand (or holds the clear cap with the other hand) near chest/collarbone height, featuring the EXACT real Nexgen Cosmetics 세럼 product ('뿌리는세럼_안개가인1') from the 3rd reference image in sharp focus. STRICT REAL-WORLD SCALE LOCK: slim tall cylindrical silver spray mist bottle, about 18-19cm tall and 4cm wide (noticeably taller than a human palm, sleek slender proportion) relative to Arin's hand and face (never oversized, never tiny). Preserve the EXACT packaging shape, cap, color, and original label design from the product reference photo (do NOT replace it with a generic bottle and do NOT invent extra text). Shot on 35mm DSLR lens, soft natural daylight, shallow depth of field, authentic skin texture (no plastic AI over-smoothing), clean minimalist luxury skincare brand mood for Nexgen Cosmetics. STRICT RULES: zero watermarks, no Genspark mark, zero extra overlay text.",
+  "image_prompt": "Photorealistic 4:5 vertical editorial Instagram photograph (1080x1350) of the exact same Korean woman in her early-to-mid 20s from the reference anchors (Arin): soft oval face, natural thin double eyelids, dark brown eyes, straight-arched eyebrows, smooth nose bridge, MLBB coral-rose lips, clear luminous light-ivory skin with subtle natural dewy skincare glow, dark brown loose wavy long hair past chest. Concept inspired by '수부지 스킨케어 루틴': minimalist warm ivory studio bedroom, morning sunlight through sheer linen curtains, calm skincare ritual. Arin holds the bottom half of the tall slim silver mist bottle gently with one hand (or holds the clear cap with the other hand) near chest/collarbone height, featuring the EXACT real Nexgen Cosmetics 세럼 product ('뿌리는세럼_안개가인2') from the 3rd reference image in sharp focus. STRICT REAL-WORLD SCALE LOCK: slim tall cylindrical silver spray mist bottle, about 18-19cm tall and 4cm wide (noticeably taller than a human palm, sleek slender proportion) relative to Arin's hand and face (never oversized, never tiny). Preserve the EXACT packaging shape, cap, color, and original label design from the product reference photo (do NOT replace it with a generic bottle and do NOT invent extra text). Shot on 35mm DSLR lens, soft natural daylight, shallow depth of field, authentic skin texture (no plastic AI over-smoothing), clean minimalist luxury skincare brand mood for Nexgen Cosmetics. STRICT RULES: zero watermarks, no Genspark mark, zero extra overlay text.",
   "anchor_images": [
     "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/model/laura_training_01.jpg",
     "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/model/01_bright_smile_portrait.png",
-    "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/products_cloud/세럼/뿌리는세럼_안개가인1.jpg"
+    "/home/runner/work/arin-instagram-agent/arin-instagram-agent/assets/products_cloud/세럼/뿌리는세럼_안개가인2.jpg"
   ],
-  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796038206/nexgen-arin-daily/eb44wxduqcjcr9bf8fj5.jpg",
-  "recommended_upload_kst": "2026-12-01T11:43:00+09:00",
+  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796125532/nexgen-arin-daily/dh1yo0ufvvfiyqjggp2k.jpg",
+  "recommended_upload_kst": "2026-12-02T11:38:00+09:00",
   "safety_warnings": [],
   "image_gen_error": null,
   "status": "WAITING_APPROVAL"
