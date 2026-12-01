@@ -151,7 +151,12 @@ def send_daily_report(run_dir: Path) -> bool:
     client = TelegramClient(token, chat_id)
     carousel_files = [Path(p) for p in (pkg.get("carousel_files") or []) if Path(p).is_file()]
     if carousel_files:
-        labels = ["[1/3] 커버 (아린 + 훅)", "[2/3] 실제 넥스젠 제품 컷", "[3/3] 저장용 루틴 카드"]
+        labels = [
+            "[1/4] 매거진 커버 (아린 + 훅)",
+            "[2/4] AI 에디토리얼 제품 화보",
+            "[3/4] 흔한 실수 vs 아린 기준 비교",
+            "[4/4] 저장·공유 루틴 카드",
+        ]
         for idx, slide_path in enumerate(carousel_files):
             lbl = labels[idx] if idx < len(labels) else f"[{idx+1}/{len(carousel_files)}]"
             client.send_photo_file(slide_path, caption=f"{lbl} · {topic}")

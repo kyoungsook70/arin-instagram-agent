@@ -216,7 +216,34 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
     else:
         print("[클라우드 이미지] GEMINI_API_KEY 미설정 -> 이미지 생성 건너뜀")
 
-    # 캐러셀 3장 생성 (1: 아린+훅 커버 / 2: 실제 원본 제품 컷 / 3: 저장용 루틴 카드)
+    # 2번 슬라이드 전용: 원본 누끼 대신 감각적인 럭셔리 에디토리얼 제품 화보를 Gemini로 새로 생성
+    editorial_prod_path: Path | None = None
+    prod_asset = pkg.get("product_asset") or {}
+    prod_ref = prod_asset.get("product_file")
+    if gemini_key and prod_ref and Path(prod_ref).is_file():
+        prod_name = prod_asset.get("product_name") or "Nexgen Cosmetics skincare"
+        editorial_prompt = (
+            f"Hyper-sensory luxury Korean skincare editorial still-life photograph (4:5 vertical, 1080x1350) "
+            f"featuring the EXACT real Nexgen Cosmetics product ('{prod_name}') from the reference image. "
+            "Place the product as the artistic hero on warm travertine marble stone with soft golden morning sunlight "
+            "casting gentle window-blind shadows, delicate fresh water droplets and subtle mist glow on the stone surface, "
+            "draped sheer beige silk linen softly blurred in the background. "
+            "Shot on 85mm macro luxury cosmetic campaign lens, Vogue / Kinfolk editorial aesthetic, crisp focus on the product. "
+            "STRICT RULES: preserve the EXACT bottle/package shape, color, and original label design faithfully; "
+            "ZERO watermarks, ZERO added promotional text, NO people."
+        )
+        try:
+            editorial_prod_path = generate_image_with_gemini(
+                api_key=gemini_key,
+                prompt=editorial_prompt,
+                anchor_paths=[prod_ref],
+                output_path=run_dir / f"editorial_product_{date_str}_4x5.jpg",
+            )
+            pkg["editorial_product_file"] = str(editorial_prod_path)
+        except Exception as exc:
+            print(f"[에디토리얼 제품 화보] 생성 건너뜀: {exc}")
+
+    # 매거진급 HTML/CSS 캐러셀 4장 생성
     carousel_files: list[str] = []
     if local_img_path and local_img_path.is_file():
         try:
@@ -227,7 +254,13 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
             topic = "스킨케어"
             if strat_path.is_file():
                 topic = json.loads(strat_path.read_text(encoding="utf-8")).get("selection", {}).get("chosen_topic", "스킨케어")
-            slides = build_carousel_slides(run_dir=run_dir, hero_image=local_img_path, pkg=pkg, topic=topic)
+            slides = build_carousel_slides(
+                run_dir=run_dir,
+                hero_image=local_img_path,
+                pkg=pkg,
+                topic=topic,
+                editorial_product_image=editorial_prod_path,
+            )
             carousel_files = [str(s) for s in slides]
             pkg["carousel_files"] = carousel_files
         except Exception as exc:

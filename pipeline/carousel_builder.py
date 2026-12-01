@@ -1,69 +1,161 @@
 #!/usr/bin/env python3
 """
-인스타그램 3장 4:5(1080x1350) 뷰티 캐러셀 빌더 (carousel_builder.py).
-  - Slide 1: 아린 × 넥스젠 화보 + 하단 소프트 그라데이션 + 1초 스크롤 스톱 훅 + '밀어서 보기 →'
-  - Slide 2: 100% 실제 넥스젠화장품 원본 제품 컷(왜곡 0%) + 제품명·핵심 포인트 에디토리얼 카드
-  - Slide 3: 저장을 부르는 '아린의 데일리 루틴 3단계' 요약 카드
+Vogue / Allure 매거진급 HTML/CSS -> Headless Chrome 인스타그램 4장 캐러셀 빌더 (carousel_builder.py).
+- 단순한 Pillow 네모 박스 대신 실제 웹 타이포그래피(Noto Serif KR + Pretendard/Noto Sans KR),
+  글래스모피즘(backdrop-filter), 매거진 헤어라인 그리드, 4가지 데일리 컬러 테마 로테이션을 적용합니다.
+- 4장 구성 (1080x1350, 4:5):
+  01_cover.jpg      : 아린 화보 + 매거진 마스트헤드 + 스크롤 스톱 대형 훅 카피 + 스와이프 큐
+  02_editorial.jpg  : AI로 새로 생성한 하이퍼-센서리 럭셔리 제품 화보(원본 누끼 금지!) + 글래스 포인트 카드
+  03_compare.jpg    : 저장·공유 폭발하는 '❌ 흔한 실수 vs ✅ 진짜 기준' 매거진 비교 스프레드
+  04_closing.jpg    : 체크리스트 요약 + 저장/DM 공유 CTA + @withnexgen 엔딩 카드
 """
 
 from __future__ import annotations
 
+import base64
+import datetime as dt
+import html
+import mimetypes
+import os
 import re
-import textwrap
+import shutil
+import subprocess
 import unicodedata
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageFont
-
 W, H = 1080, 1350
 
-FONT_CANDIDATES_BOLD = [
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
-    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
-    "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
-]
-
-FONT_CANDIDATES_REG = [
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc",
-    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
-    "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+THEMES = [
+    {
+        "id": "warm_editorial",
+        "name": "Warm Minimalist",
+        "bg": "#F6F2EB",
+        "surface": "#FFFFFF",
+        "ink": "#1E1915",
+        "muted": "#6E655B",
+        "accent": "#A6824C",
+        "accent_soft": "#EDE4D5",
+        "line": "#DDD3C4",
+        "dark_bg": "#1A1613",
+        "dark_ink": "#F8F5F0",
+    },
+    {
+        "id": "apothecary_sage",
+        "name": "Apothecary Sage",
+        "bg": "#F3F5F0",
+        "surface": "#FFFFFF",
+        "ink": "#1D241E",
+        "muted": "#5E6B60",
+        "accent": "#5A7058",
+        "accent_soft": "#E2E9E0",
+        "line": "#CFD8CC",
+        "dark_bg": "#1B231C",
+        "dark_ink": "#F4F6F2",
+    },
+    {
+        "id": "dusty_rose",
+        "name": "Dusty Rose Editorial",
+        "bg": "#FAF4F3",
+        "surface": "#FFFFFF",
+        "ink": "#261E20",
+        "muted": "#756569",
+        "accent": "#AD6E72",
+        "accent_soft": "#F1E1E2",
+        "line": "#E5D3D4",
+        "dark_bg": "#241B1D",
+        "dark_ink": "#FAF4F3",
+    },
+    {
+        "id": "vogue_noir",
+        "name": "Vogue Noir",
+        "bg": "#151312",
+        "surface": "#211E1C",
+        "ink": "#F7F4EF",
+        "muted": "#ABA298",
+        "accent": "#CFAF7E",
+        "accent_soft": "#2E2924",
+        "line": "#38322C",
+        "dark_bg": "#0F0E0D",
+        "dark_ink": "#F7F4EF",
+    },
 ]
 
 PRODUCT_HIGHLIGHTS = {
-    "안개가인": ("THE MiST 안개가인", "물 미스트가 아닌 뿌리는 세럼 타입", "히터 바람에도 겉돌지 않고 쫀쫀하게 밀착되는 수분광"),
-    "엔진텐": ("EGF 수분세럼 엔진텐", "EGF 고기능성 수분·탄력 집중 세럼", "세안 직후 첫 단계에 얇게 깔아 속당김 없이 매끈한 결"),
-    "아미노에센스": ("아미노산 영양세럼", "피부 구성 성분 아미노산 데일리 케어", "무겁지 않게 윤기와 생기를 채워주는 산뜻한 영양감"),
-    "다이하드": ("펩타이드 세럼 다이하드", "탄력과 피부결을 잡아주는 집중 세럼", "밤사이 무너진 피부 컨디션을 탄탄하게 정돈"),
-    "스파이더크림": ("무방부제 멸균 스파이더크림", "방부제 0% · 1회용 멸균 파우치 포장", "예민하고 장벽이 약해진 날 매번 새 제품처럼 위생적으로"),
-    "수퍼크림": ("고성능 안티에이징 수퍼크림", "1회용 멸균 포장의 깊은 보습·탄력 케어", "겨울철 건조함과 탄력 고민을 한 번에 감싸주는 쫀쫀함"),
-    "방패": ("수분진정 방패마스크팩", "찬 바람·열감 진정 집중 수분 마스크", "15분 얹어두면 차분하게 가라앉고 촉촉하게 차오르는 피부"),
-    "비비": ("무방부제 멸균 재생비비", "피부 부담 줄인 맑고 자연스러운 톤 정돈", "두껍게 덮지 않고 원래 좋은 피부결처럼 가벼운 밀착"),
+    "안개가인": (
+        "THE MiST 안개가인",
+        "물 미스트가 아닌 뿌리는 세럼",
+        "정제수 미스트처럼 10분 뒤 더 당기지 않고, 세럼 입자가 쫀쫀한 속광막을 채워줘요.",
+    ),
+    "엔진텐": (
+        "EGF 수분세럼 엔진텐",
+        "EGF 고기능성 수분·탄력 세럼",
+        "세안 직후 첫 단계에 얇게 깔아주면 속당김 없이 결이 매끈하게 정리돼요.",
+    ),
+    "아미노에센스": (
+        "아미노산 영양세럼",
+        "피부 구성 성분 아미노산 케어",
+        "푸석해 보이기 쉬운 계절, 무겁지 않게 윤기와 생기를 채워주는 데일리 영양 세럼이에요.",
+    ),
+    "다이하드": (
+        "펩타이드 세럼 다이하드",
+        "탄력·피부결 집중 펩타이드",
+        "밤사이 무너진 피부 컨디션을 탄탄하게 잡아주는 집중 케어 세럼이에요.",
+    ),
+    "스파이더크림": (
+        "무방부제 멸균 스파이더크림",
+        "방부제 0% · 1회용 멸균 포장",
+        "매번 새 제품처럼 위생적으로, 예민하고 장벽이 약해진 날 안심하고 바르기 좋아요.",
+    ),
+    "수퍼크림": (
+        "안티에이징 수퍼크림",
+        "1회용 멸균 고영양 탄력 크림",
+        "깊은 겨울 건조함과 탄력 고민을 쫀쫀하게 감싸주는 고기능성 크림이에요.",
+    ),
+    "방패": (
+        "수분진정 방패마스크팩",
+        "찬 바람·열감 진정 수분 마스크",
+        "피부가 달아오른 저녁 15분만 얹어두면 차분하게 가라앉고 촉촉하게 차올라요.",
+    ),
+    "비비": (
+        "무방부제 멸균 재생비비",
+        "맑고 가벼운 피부결 톤 정돈",
+        "두껍게 덮지 않고 원래 좋은 피부처럼 자연스럽게 밀착되는 데일리 비비예요.",
+    ),
 }
 
 
-def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = FONT_CANDIDATES_BOLD if bold else FONT_CANDIDATES_REG
-    for path in candidates:
-        p = Path(path)
-        if p.is_file():
-            try:
-                idx = 6 if (bold and "AppleSDGothicNeo" in path) else (2 if "AppleSDGothicNeo" in path else 0)
-                return ImageFont.truetype(str(p), size=size, index=idx)
-            except Exception:
-                try:
-                    return ImageFont.truetype(str(p), size=size)
-                except Exception:
-                    continue
-    return ImageFont.load_default()
+def find_chrome_binary() -> str | None:
+    env_bin = os.getenv("CHROME_BIN", "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    candidates = [
+        shutil.which("google-chrome"),
+        shutil.which("google-chrome-stable"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    ]
+    # ELDO 내장 Chrome for Testing 폴백
+    eldo_engine = Path.home() / ".connect-ai" / "browser" / "engine"
+    if eldo_engine.is_dir():
+        for match in eldo_engine.rglob("Google Chrome for Testing"):
+            if match.is_file():
+                candidates.append(str(match))
+                break
+    for c in candidates:
+        if c and Path(c).is_file():
+            return c
+    return None
 
 
-def _wrap_ko(text: str, width: int) -> list[str]:
-    clean = re.sub(r"\s+", " ", text).strip()
-    return textwrap.wrap(clean, width=width) or [clean]
+def _img_to_data_uri(img_path: Path | None) -> str:
+    if not img_path or not img_path.is_file():
+        return ""
+    mime = mimetypes.guess_type(str(img_path))[0] or "image/jpeg"
+    b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
 
 
 def _get_product_copy(product_name: str, category: str) -> tuple[str, str, str]:
@@ -72,141 +164,268 @@ def _get_product_copy(product_name: str, category: str) -> tuple[str, str, str]:
         if key in norm:
             return triple
     clean = re.sub(r"\d+$", "", norm).replace("_", " ").strip() or f"넥스젠 {category}"
-    return (clean, "무방부제·고기능성 바이오 스킨케어", "건조한 계절에도 편안하게 유지되는 맑은 피부 컨디션")
+    return (clean, "무방부제·고기능성 바이오 스킨케어", "건조한 계절에도 편안하게 유지되는 맑은 피부 컨디션이에요.")
 
 
 def _extract_cover_hook(caption: str, topic: str) -> str:
     first_line = (caption.strip().splitlines() or [topic])[0].strip()
-    # 이모지 제거(폰트 깨짐 방지) 후 28자 안팎으로 깔끔하게
-    clean = re.sub(r"[^\w\s가-힣.,?!'\"·~%()\-]", "", first_line).strip()
-    if len(clean) > 38:
-        clean = clean[:37].rstrip() + "…"
+    clean = re.sub(r"[^\w\s가-힣.,?!'\"“”·~%()\-]", "", first_line).strip()
+    if len(clean) > 58:
+        clean = clean[:57].rstrip() + "…"
     return clean or f"요즘 가장 많이 찾는 {topic}"
 
 
-def make_slide_1_cover(hero_image: Path, hook_text: str, product_title: str, out_path: Path) -> Path:
-    im = Image.open(hero_image).convert("RGB")
+def _base_css(theme: dict[str, str]) -> str:
+    return f"""
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap');
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    html, body {{
+      width: {W}px; height: {H}px; overflow: hidden;
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+      background: {theme['bg']}; color: {theme['ink']};
+      -webkit-font-smoothing: antialiased;
+    }}
+    .serif {{ font-family: 'Playfair Display', 'Noto Serif KR', serif; }}
+    .ko-serif {{ font-family: 'Noto Serif KR', serif; }}
+    """
+
+
+def _render_html_to_jpg(chrome_bin: str, html_str: str, out_jpg: Path) -> Path:
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    tmp_html = out_jpg.with_suffix(".html")
+    tmp_png = out_jpg.with_suffix(".png")
+    tmp_html.write_text(html_str, encoding="utf-8")
+
+    cmd = [
+        chrome_bin,
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--hide-scrollbars",
+        f"--window-size={W},{H}",
+        "--force-device-scale-factor=1",
+        f"--screenshot={tmp_png}",
+        f"file://{tmp_html.resolve()}",
+    ]
+    subprocess.run(cmd, check=True, capture_output=True, timeout=45)
+
+    from PIL import Image
+
+    im = Image.open(tmp_png).convert("RGB")
     if im.size != (W, H):
         im = im.resize((W, H), Image.Resampling.LANCZOS)
-
-    # 하단 고급 다크 그라데이션 오버레이
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw_ov = ImageDraw.Draw(overlay)
-    grad_start = int(H * 0.56)
-    for y in range(grad_start, H):
-        ratio = (y - grad_start) / (H - grad_start)
-        alpha = int(205 * (ratio ** 1.35))
-        draw_ov.line([(0, y), (W, y)], fill=(18, 15, 13, alpha))
-
-    im = Image.alpha_composite(im.convert("RGBA"), overlay).convert("RGB")
-    draw = ImageDraw.Draw(im)
-
-    font_tag = _load_font(28, bold=True)
-    font_hook = _load_font(48, bold=True)
-    font_sub = _load_font(28, bold=False)
-
-    # 상단 미니 배지
-    badge_text = "ARIN'S DAILY PICK"
-    draw.rounded_rectangle([(60, 56), (370, 108)], radius=26, fill=(255, 255, 255))
-    draw.text((84, 67), badge_text, font=font_tag, fill=(38, 32, 26))
-
-    # 하단 훅 텍스트 (문장이 중간에 잘리지 않도록 최대 3줄까지 자연스럽게 배치)
-    lines = _wrap_ko(hook_text, width=19)[:3]
-    y_cursor = H - (140 + len(lines) * 66)
-    for line in lines:
-        draw.text((64, y_cursor), line, font=font_hook, fill=(255, 255, 255))
-        y_cursor += 66
-
-    draw.text((64, H - 102), f"{product_title}  |  밀어서 보기 →", font=font_sub, fill=(238, 228, 214))
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(out_path, "JPEG", quality=94)
-    return out_path
+    im.save(out_jpg, "JPEG", quality=94)
+    tmp_png.unlink(missing_ok=True)
+    tmp_html.unlink(missing_ok=True)
+    return out_jpg
 
 
-def make_slide_2_product(product_image: Path | None, product_title: str, subtitle: str, detail: str, out_path: Path) -> Path:
-    bg = Image.new("RGB", (W, H), (247, 243, 237))
-    draw = ImageDraw.Draw(bg)
+def build_slide_1_html(theme: dict[str, str], hero_uri: str, hook: str, product_title: str, vol_num: str) -> str:
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    {_base_css(theme)}
+    .wrap {{ position:relative; width:100%; height:100%; background:#141210; }}
+    .bg-img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }}
+    .top-grad {{ position:absolute; top:0; left:0; right:0; height:260px; background:linear-gradient(to bottom, rgba(16,13,11,0.52), rgba(16,13,11,0)); }}
+    .bot-grad {{ position:absolute; bottom:0; left:0; right:0; height:640px; background:linear-gradient(to top, rgba(14,12,10,0.88) 0%, rgba(14,12,10,0.48) 55%, rgba(14,12,10,0) 100%); }}
+    .masthead {{
+      position:absolute; top:48px; left:58px; right:58px;
+      display:flex; justify-content:space-between; align-items:center;
+      color:rgba(255,255,255,0.92); font-size:22px; letter-spacing:0.18em; font-weight:500;
+      border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:18px;
+    }}
+    .bottom {{ position:absolute; left:58px; right:58px; bottom:56px; color:#fff; }}
+    .pill {{
+      display:inline-block; padding:10px 22px; border-radius:999px;
+      background:rgba(255,255,255,0.16); backdrop-filter:blur(14px);
+      border:1px solid rgba(255,255,255,0.34);
+      font-size:22px; font-weight:500; letter-spacing:0.06em; margin-bottom:26px;
+    }}
+    .hook {{
+      font-size:56px; line-height:1.28; font-weight:800; letter-spacing:-0.025em;
+      text-shadow:0 6px 24px rgba(0,0,0,0.35); margin-bottom:34px; word-break:keep-all;
+    }}
+    .foot {{
+      display:flex; justify-content:space-between; align-items:center;
+      border-top:1px solid rgba(255,255,255,0.25); padding-top:22px;
+      font-size:24px; color:rgba(255,255,255,0.88);
+    }}
+    .swipe {{ font-weight:700; letter-spacing:0.08em; }}
+    </style></head><body>
+      <div class="wrap">
+        <img class="bg-img" src="{hero_uri}" />
+        <div class="top-grad"></div>
+        <div class="bot-grad"></div>
+        <div class="masthead">
+          <span class="serif">ARIN BEAUTY EDIT</span>
+          <span>VOL. {html.escape(vol_num)} &nbsp;//&nbsp; 01 / 04</span>
+        </div>
+        <div class="bottom">
+          <div class="pill">REAL DAILY PICK · {html.escape(product_title)}</div>
+          <div class="hook">{html.escape(hook)}</div>
+          <div class="foot">
+            <span class="serif" style="letter-spacing:0.14em;">NEXGEN COSMETICS</span>
+            <span class="swipe">SWIPE TO READ →</span>
+          </div>
+        </div>
+      </div>
+    </body></html>"""
 
-    font_kicker = _load_font(26, bold=True)
-    font_title = _load_font(50, bold=True)
-    font_sub = _load_font(32, bold=True)
-    font_body = _load_font(30, bold=False)
 
-    # 상단 라벨
-    draw.text((72, 72), "02  TODAY'S REAL ITEM", font=font_kicker, fill=(145, 118, 84))
-    draw.line([(72, 118), (W - 72, 118)], fill=(224, 215, 202), width=2)
-
-    # 중앙 화이트 카드 + 실제 원본 제품 사진 (왜곡 0%)
-    card_box = (72, 160, W - 72, 870)
-    draw.rounded_rectangle(card_box, radius=32, fill=(255, 255, 255), outline=(232, 224, 212), width=2)
-
-    if product_image and product_image.is_file():
-        prod = Image.open(product_image)
-        if prod.mode in ("RGBA", "LA", "P"):
-            white = Image.new("RGB", prod.size, (255, 255, 255))
-            if prod.mode == "P":
-                prod = prod.convert("RGBA")
-            white.paste(prod, mask=prod.split()[-1] if "A" in prod.mode else None)
-            prod = white
-        else:
-            prod = prod.convert("RGB")
-        max_w, max_h = (W - 220), 630
-        prod.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
-        px = (W - prod.width) // 2
-        py = 160 + (710 - prod.height) // 2
-        bg.paste(prod, (px, py))
-
-    # 하단 제품 설명
-    draw.text((76, 922), product_title, font=font_title, fill=(32, 27, 22))
-    draw.text((76, 998), subtitle, font=font_sub, fill=(134, 102, 64))
-    y = 1068
-    for line in _wrap_ko(detail, width=26)[:3]:
-        draw.text((76, y), line, font=font_body, fill=(74, 68, 62))
-        y += 46
-
-    draw.text((76, H - 86), "NEXGEN COSMETICS", font=font_kicker, fill=(160, 146, 128))
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    bg.save(out_path, "JPEG", quality=94)
-    return out_path
+def build_slide_2_html(theme: dict[str, str], editorial_uri: str, product_title: str, subtitle: str, detail: str) -> str:
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    {_base_css(theme)}
+    .wrap {{ position:relative; width:100%; height:100%; background:{theme['dark_bg']}; }}
+    .bg-img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }}
+    .top-grad {{ position:absolute; top:0; left:0; right:0; height:240px; background:linear-gradient(to bottom, rgba(16,13,11,0.48), rgba(16,13,11,0)); }}
+    .masthead {{
+      position:absolute; top:48px; left:58px; right:58px;
+      display:flex; justify-content:space-between; align-items:center;
+      color:rgba(255,255,255,0.92); font-size:22px; letter-spacing:0.18em;
+      border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:18px;
+    }}
+    .glass-card {{
+      position:absolute; left:52px; right:52px; bottom:52px;
+      background:rgba(22, 19, 17, 0.62); backdrop-filter:blur(22px);
+      border:1px solid rgba(255,255,255,0.24); border-radius:30px;
+      padding:40px 44px; color:#fff;
+    }}
+    .kicker {{ font-size:21px; letter-spacing:0.18em; color:#E4C796; font-weight:700; margin-bottom:14px; }}
+    .title {{ font-size:48px; font-weight:800; letter-spacing:-0.02em; margin-bottom:12px; }}
+    .sub {{ font-size:28px; font-weight:600; color:#F2E4CE; margin-bottom:18px; }}
+    .desc {{ font-size:27px; line-height:1.55; color:rgba(255,255,255,0.9); word-break:keep-all; }}
+    </style></head><body>
+      <div class="wrap">
+        <img class="bg-img" src="{editorial_uri}" />
+        <div class="top-grad"></div>
+        <div class="masthead">
+          <span class="serif">TEXTURE &amp; FORMULA</span>
+          <span>02 / 04</span>
+        </div>
+        <div class="glass-card">
+          <div class="kicker">WHY THIS ONE WORKS</div>
+          <div class="title">{html.escape(product_title)}</div>
+          <div class="sub">{html.escape(subtitle)}</div>
+          <div class="desc">{html.escape(detail)}</div>
+        </div>
+      </div>
+    </body></html>"""
 
 
-def make_slide_3_routine(topic: str, product_title: str, out_path: Path) -> Path:
-    bg = Image.new("RGB", (W, H), (29, 25, 22))
-    draw = ImageDraw.Draw(bg)
+def build_slide_3_html(theme: dict[str, str], topic: str, product_title: str) -> str:
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    {_base_css(theme)}
+    .wrap {{ width:100%; height:100%; padding:54px 62px; display:flex; flex-direction:column; justify-content:space-between; }}
+    .masthead {{
+      display:flex; justify-content:space-between; align-items:center;
+      font-size:22px; letter-spacing:0.18em; color:{theme['muted']};
+      border-bottom:1.5px solid {theme['line']}; padding-bottom:18px;
+    }}
+    .head {{ margin-top:34px; }}
+    .eyebrow {{ font-size:23px; font-weight:700; letter-spacing:0.14em; color:{theme['accent']}; margin-bottom:14px; }}
+    .h1 {{ font-size:54px; line-height:1.25; font-weight:900; letter-spacing:-0.03em; word-break:keep-all; }}
+    .grid {{ display:flex; flex-direction:column; gap:26px; margin:34px 0; flex:1; justify-content:center; }}
+    .card {{
+      background:{theme['surface']}; border:1.5px solid {theme['line']}; border-radius:28px;
+      padding:36px 40px;
+    }}
+    .card.good {{ border:2px solid {theme['accent']}; background:{theme['accent_soft']}; }}
+    .badge {{
+      display:inline-block; padding:8px 18px; border-radius:999px;
+      font-size:22px; font-weight:800; margin-bottom:18px;
+    }}
+    .badge.bad {{ background:rgba(180,60,60,0.12); color:#A63A3A; }}
+    .badge.ok {{ background:{theme['accent']}; color:#FFFFFF; }}
+    .card-title {{ font-size:34px; font-weight:800; margin-bottom:14px; letter-spacing:-0.02em; }}
+    .card-desc {{ font-size:27px; line-height:1.55; color:{theme['muted']}; word-break:keep-all; }}
+    .card.good .card-desc {{ color:{theme['ink']}; }}
+    .foot {{
+      display:flex; justify-content:space-between; align-items:center;
+      border-top:1.5px solid {theme['line']}; padding-top:20px;
+      font-size:22px; color:{theme['muted']}; letter-spacing:0.1em;
+    }}
+    </style></head><body>
+      <div class="wrap">
+        <div class="masthead">
+          <span class="serif">SKINCARE CHECKLIST</span>
+          <span>03 / 04</span>
+        </div>
+        <div class="head">
+          <div class="eyebrow">DON'T vs DO · {html.escape(topic)}</div>
+          <div class="h1">아직도 이렇게 바르시나요?<br/>딱 한 끗 차이가 피부결을 갈라요</div>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <div class="badge bad">✕ 흔한 실수</div>
+            <div class="card-title">수분 날아간 뒤 두껍게 덧바르기</div>
+            <div class="card-desc">세안 후 물기가 다 마른 피부에 무거운 크림만 얹으면 겉돌고 오후 3시에 화장이 바로 뜹니다.</div>
+          </div>
+          <div class="card good">
+            <div class="badge ok">✓ 아린의 기준</div>
+            <div class="card-title">{html.escape(product_title)}으로 첫 수분층 먼저</div>
+            <div class="card-desc">세안 직후 30초 안에 가볍게 수분막을 먼저 밀착시켜 두면, 히터 바람 속에서도 속광이 오래 남아요.</div>
+          </div>
+        </div>
+        <div class="foot">
+          <span>@WITHNEXGEN</span>
+          <span>NEXT: SAVE ROUTINE →</span>
+        </div>
+      </div>
+    </body></html>"""
 
-    font_kicker = _load_font(26, bold=True)
-    font_h1 = _load_font(52, bold=True)
-    font_step_num = _load_font(28, bold=True)
-    font_step_title = _load_font(36, bold=True)
-    font_step_desc = _load_font(28, bold=False)
 
-    draw.text((76, 84), "03  SAVE THIS ROUTINE", font=font_kicker, fill=(214, 185, 140))
-    draw.text((76, 142), f"아린의 {topic} 루틴", font=font_h1, fill=(255, 255, 255))
-    draw.line([(76, 232), (W - 76, 232)], fill=(70, 62, 54), width=2)
-
-    steps = [
-        ("STEP 01", "세안 직후 30초 수분 타이밍", "수건으로 물기만 가볍게 누른 뒤 바로 첫 단계 시작"),
-        ("STEP 02", f"{product_title} 얇게 레이어링", "한 번에 두껍게 덮지 않고 필요한 부위에 톡톡 밀착"),
-        ("STEP 03", "오후 3시 건조할 때 가볍게 보충", "히터 바람에 들뜨기 전 수분막을 살짝 채워 마무리"),
-    ]
-
-    y = 290
-    for num, title, desc in steps:
-        draw.rounded_rectangle([(72, y), (W - 72, y + 250)], radius=28, fill=(43, 38, 33), outline=(74, 65, 56), width=2)
-        draw.text((112, y + 36), num, font=font_step_num, fill=(214, 185, 140))
-        draw.text((112, y + 84), title, font=font_step_title, fill=(255, 255, 255))
-        dy = y + 148
-        for line in _wrap_ko(desc, width=28)[:2]:
-            draw.text((112, dy), line, font=font_step_desc, fill=(210, 202, 192))
-            dy += 40
-        y += 286
-
-    draw.text((76, H - 92), "저장해 두고 오늘 저녁 바로 써먹어 보세요  |  NEXGEN COSMETICS", font=font_kicker, fill=(180, 165, 145))
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    bg.save(out_path, "JPEG", quality=94)
-    return out_path
+def build_slide_4_html(theme: dict[str, str], topic: str, product_title: str) -> str:
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    {_base_css(theme)}
+    body {{ background:{theme['dark_bg']}; color:{theme['dark_ink']}; }}
+    .wrap {{ width:100%; height:100%; padding:56px 64px; display:flex; flex-direction:column; justify-content:space-between; }}
+    .masthead {{
+      display:flex; justify-content:space-between; align-items:center;
+      font-size:22px; letter-spacing:0.18em; color:rgba(255,255,255,0.62);
+      border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:18px;
+    }}
+    .center {{ margin:auto 0; }}
+    .kicker {{ font-size:23px; letter-spacing:0.2em; color:#D8BA88; font-weight:700; margin-bottom:22px; }}
+    .quote {{ font-size:56px; line-height:1.34; font-weight:700; letter-spacing:-0.025em; margin-bottom:44px; word-break:keep-all; }}
+    .steps {{ display:flex; flex-direction:column; gap:20px; margin-bottom:46px; }}
+    .step {{
+      display:flex; align-items:flex-start; gap:22px;
+      padding:24px 28px; border-radius:22px;
+      background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
+      font-size:27px; line-height:1.45;
+    }}
+    .num {{ color:#D8BA88; font-weight:800; font-size:26px; min-width:44px; }}
+    .cta-box {{
+      background:#D8BA88; color:#191512; border-radius:22px;
+      padding:28px 34px; font-size:28px; font-weight:800; text-align:center;
+      letter-spacing:-0.01em;
+    }}
+    .foot {{
+      display:flex; justify-content:space-between; align-items:center;
+      border-top:1px solid rgba(255,255,255,0.18); padding-top:20px;
+      font-size:22px; color:rgba(255,255,255,0.65); letter-spacing:0.14em;
+    }}
+    </style></head><body>
+      <div class="wrap">
+        <div class="masthead">
+          <span class="serif">SAVE &amp; SHARE</span>
+          <span>04 / 04</span>
+        </div>
+        <div class="center">
+          <div class="kicker">ARIN'S 3-STEP MEMO</div>
+          <div class="quote ko-serif">오늘 저녁,<br/>딱 이 순서로만 바꿔보세요</div>
+          <div class="steps">
+            <div class="step"><span class="num">01</span><span>세안 후 수건으로 물기만 가볍게 누르기</span></div>
+            <div class="step"><span class="num">02</span><span>{html.escape(product_title)}으로 첫 수분층 얇게 밀착</span></div>
+            <div class="step"><span class="num">03</span><span>오후 3시 건조할 때 수정화장 전 가볍게 한 번 더</span></div>
+          </div>
+          <div class="cta-box">나중에 다시 보려면 저장 · 피부 고민 친구에게 공유해 보세요</div>
+        </div>
+        <div class="foot">
+          <span class="serif">NEXGEN COSMETICS</span>
+          <span>@WITHNEXGEN</span>
+        </div>
+      </div>
+    </body></html>"""
 
 
 def build_carousel_slides(
@@ -214,18 +433,32 @@ def build_carousel_slides(
     hero_image: Path,
     pkg: dict[str, Any],
     topic: str,
+    editorial_product_image: Path | None = None,
 ) -> list[Path]:
+    chrome_bin = find_chrome_binary()
+    if not chrome_bin:
+        raise RuntimeError("HTML/CSS 매거진 캐러셀 렌더링용 Chrome을 찾을 수 없습니다.")
+
+    date_str = str(pkg.get("date") or dt.date.today().isoformat())
+    day_ord = dt.date.fromisoformat(date_str).toordinal()
+    theme = THEMES[day_ord % len(THEMES)]
+    vol_num = f"{(day_ord % 89) + 10:02d}"
+
     product_info = pkg.get("product_asset") or {}
-    prod_file = Path(product_info["product_file"]) if product_info.get("product_file") else None
     prod_name = str(product_info.get("product_name") or "")
     prod_cat = str(product_info.get("category") or "스킨케어")
-
     product_title, subtitle, detail = _get_product_copy(prod_name, prod_cat)
     hook_text = _extract_cover_hook(pkg.get("caption", ""), topic)
 
+    hero_uri = _img_to_data_uri(hero_image)
+    slide2_src = editorial_product_image if (editorial_product_image and editorial_product_image.is_file()) else hero_image
+    editorial_uri = _img_to_data_uri(slide2_src)
+
     slides_dir = run_dir / "carousel"
-    s1 = make_slide_1_cover(hero_image, hook_text, product_title, slides_dir / "01_cover.jpg")
-    s2 = make_slide_2_product(prod_file, product_title, subtitle, detail, slides_dir / "02_product.jpg")
-    s3 = make_slide_3_routine(topic, product_title, slides_dir / "03_routine.jpg")
-    print(f"[캐러셀] 3장 생성 완료 -> {slides_dir}")
-    return [s1, s2, s3]
+    s1 = _render_html_to_jpg(chrome_bin, build_slide_1_html(theme, hero_uri, hook_text, product_title, vol_num), slides_dir / "01_cover.jpg")
+    s2 = _render_html_to_jpg(chrome_bin, build_slide_2_html(theme, editorial_uri, product_title, subtitle, detail), slides_dir / "02_editorial.jpg")
+    s3 = _render_html_to_jpg(chrome_bin, build_slide_3_html(theme, topic, product_title), slides_dir / "03_compare.jpg")
+    s4 = _render_html_to_jpg(chrome_bin, build_slide_4_html(theme, topic, product_title), slides_dir / "04_closing.jpg")
+
+    print(f"[매거진 캐러셀] 4장 생성 완료 (테마: {theme['name']}) -> {slides_dir}")
+    return [s1, s2, s3, s4]
