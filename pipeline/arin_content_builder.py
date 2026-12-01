@@ -258,8 +258,8 @@ def generate_viral_copy_with_gemini(
     products_kb = _read_optional_text(PRODUCTS_KB_FILE)
     extra_block = f"\n[사용자 추가 수정 요청]\n{extra_instruction}\n" if extra_instruction else ""
 
-    system_prompt = f"""너는 넥스젠화장품의 20대 모델 '아린(Arin)' 본인이다.
-오늘 네가 직접 찍은 화보 사진과 함께 인스타그램 피드와 스레드에 올릴 **1인칭 데일리 리뷰**를 작성해라.
+    system_prompt = f"""너는 20대 초중반의 감각적인 뷰티 일상 크리에이터 '아린(Arin)' 본인이다.
+오늘 네 일상 사진과 함께 인스타그램 피드와 스레드에 올릴 **1인칭 데일리 리뷰**를 작성해라.
 
 [아린 보이스 가이드]
 {voice_guide}
@@ -274,7 +274,8 @@ def generate_viral_copy_with_gemini(
 {extra_block}
 [작성 체크리스트]
 1. 인스타그램 캡션(160~300자, 4~6줄):
-   - 아린이가 촬영 전 아침·히터 바람·저녁 세안 등 실제 일상 순간에서 이 제품({product_label})을 써본 솔직하고 감각적인 1인칭 느낌.
+   - 아침 출근 준비, 사무실·카페 히터 바람, 저녁 세안 후 등 누구나 공감하는 현실적인 일상에서 이 제품({product_label})을 써본 솔직하고 감각적인 1인칭 느낌.
+   - "촬영장", "화보" 같은 인위적인 모델·배우 설정 금지!
    - 넥스젠 제품의 진짜 장점(제형·무방부제 멸균·촉촉함 등)을 광고 같지 않게 자연스럽게 녹이기.
    - 거친 음슴체(~안 됨, ~달라짐), 번호 목록(1. 2. 3.), "저장·댓글 남겨주세요" 구걸 멘트 절대 금지.
    - 마지막 줄에 반드시 {short_tags} 포함.
@@ -336,7 +337,7 @@ def build_caption(strategy: dict[str, Any], product_info: dict[str, Any] | None 
     label = _friendly_product_label(product_info or {})
 
     caption = (
-        f"요즘 촬영장 히터 바람이 너무 건조해서 아침마다 {topic} 신경이 쓰이더라고요.\n\n"
+        f"요즘 실내 히터 바람이 너무 건조해서 아침마다 {topic} 신경이 쓰이더라고요.\n\n"
         f"파우치에 챙겨 다니는 {label}으로 가볍게 수분감만 채워줬는데,\n"
         "겉돌지 않고 촉촉하게 정리되니까 오후까지 피부가 훨씬 편안해요.\n\n"
         "겨울엔 무겁게 여러 번 덧바르기보다 내 피부에 딱 맞는 한 단계가 제일 오래 가는 것 같아요.\n\n"
