@@ -58,11 +58,29 @@ def count_threads_on_date(date_str: str) -> int:
 
 class ThreadsPublisher:
     def __init__(self, user_id: str, access_token: str, version: str = "v1.0"):
-        if not user_id or not access_token:
-            raise ValueError("THREADS_USER_ID와 THREADS_ACCESS_TOKEN이 필요합니다.")
-        self.user_id = str(user_id).strip()
+        if not access_token:
+            raise ValueError("THREADS_ACCESS_TOKEN이 필요합니다.")
         self.token = access_token.strip()
         self.api_root = f"https://graph.threads.net/{version}"
+        # 시크릿 THREADS_USER_ID 오타/불일치(인스타 ID 혼용 등)를 원천 차단하기 위해
+        # 토큰 본인의 실제 Threads User ID를 /me에서 자동 조회합니다.
+        resolved = self._resolve_me_id()
+        self.user_id = resolved or str(user_id).strip() or "me"
+
+    def _resolve_me_id(self) -> str | None:
+        try:
+            res = self._request(
+                "GET",
+                f"{self.api_root}/me",
+                params={"fields": "id,username", "access_token": self.token},
+            )
+            uid = res.get("id")
+            if uid:
+                print(f"[Threads] 토큰 본인 ID 자동 확인 완료 (@{res.get('username', '')}, id={uid})")
+                return str(uid)
+        except Exception as exc:
+            print(f"[Threads] /me 조회 참고: {exc}")
+        return None
 
     def _request(self, method: str, url: str, data: dict[str, Any] | None = None, params: dict[str, Any] | None = None) -> dict[str, Any]:
         if params:
@@ -136,10 +154,10 @@ def publish_threads_safely(date_str: str, text: str, image_url: str | None = Non
     user_id = os.getenv("THREADS_USER_ID", "").strip()
     token = os.getenv("THREADS_ACCESS_TOKEN", "").strip()
 
-    if not user_id or not token:
+    if not token:
         return {
             "status": "SKIPPED_NO_CREDENTIALS",
-            "message": "THREADS_USER_ID / THREADS_ACCESS_TOKEN 미설정으로 스레드 발행을 건너뛰었습니다.",
+            "message": "THREADS_ACCESS_TOKEN 미설정으로 스레드 발행을 건너뛰었습니다.",
         }
 
     if count_threads_on_date(date_str) >= MAX_THREADS_PER_DAY:
