@@ -15,16 +15,20 @@ from __future__ import annotations
 import base64
 import datetime as dt
 import html
+import json
 import mimetypes
 import os
 import re
 import shutil
 import subprocess
 import unicodedata
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 W, H = 1080, 1350
+REFS_DIR = Path(__file__).resolve().parents[1] / "assets" / "carousel_refs"
 
 THEMES = [
     {
@@ -428,6 +432,53 @@ def build_slide_4_html(theme: dict[str, str], topic: str, product_title: str) ->
     </body></html>"""
 
 
+def extract_theme_from_reference(day_ord: int, fallback_theme: dict[str, str]) -> dict[str, str]:
+    """assets/carousel_refs/ 의 인기 뷰티 캐러셀 레퍼런스 색감·무드를 Gemini 비전으로 참고해 팔레트를 생성합니다."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or not REFS_DIR.is_dir():
+        return fallback_theme
+    refs = sorted(p for p in REFS_DIR.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"})
+    if not refs:
+        return fallback_theme
+
+    chosen = refs[day_ord % len(refs)]
+    mime = mimetypes.guess_type(str(chosen))[0] or "image/jpeg"
+    b64 = base64.b64encode(chosen.read_bytes()).decode("ascii")
+
+    prompt = (
+        "Analyze ONLY the visual design mood and color palette of this high-performing Korean beauty Instagram carousel reference "
+        "(do NOT copy any text or brand). Return a harmonious luxury skincare editorial color palette JSON with these exact hex keys: "
+        "bg (soft light editorial background), surface (clean card background), ink (high-contrast dark text), "
+        "muted (secondary text), accent (signature highlight color inspired by the reference), "
+        "accent_soft (very soft tint of accent), line (subtle hairline border), dark_bg (rich dark closing slide background), "
+        "dark_ink (crisp light text on dark_bg). Return pure JSON only."
+    )
+    payload = {
+        "contents": [{"parts": [{"inline_data": {"mime_type": mime, "data": b64}}, {"text": prompt}]}],
+        "generationConfig": {"temperature": 0.4, "responseMimeType": "application/json", "thinkingConfig": {"thinkingBudget": 0}},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        parts = data["candidates"][0]["content"]["parts"]
+        raw = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw).strip()
+        parsed = json.loads(raw)
+        hex_re = re.compile(r"^#[0-9A-Fa-f]{6}$")
+        merged = dict(fallback_theme)
+        for k in ("bg", "surface", "ink", "muted", "accent", "accent_soft", "line", "dark_bg", "dark_ink"):
+            if isinstance(parsed.get(k), str) and hex_re.match(parsed[k].strip()):
+                merged[k] = parsed[k].strip()
+        merged["name"] = f"Ref-Inspired ({chosen.stem})"
+        print(f"[디자인 레퍼런스 참고] {chosen.name} 무드 반영 완료")
+        return merged
+    except Exception as exc:
+        print(f"[디자인 레퍼런스 참고] 기본 테마 사용 ({exc})")
+        return fallback_theme
+
+
 def build_carousel_slides(
     run_dir: Path,
     hero_image: Path,
@@ -441,7 +492,8 @@ def build_carousel_slides(
 
     date_str = str(pkg.get("date") or dt.date.today().isoformat())
     day_ord = dt.date.fromisoformat(date_str).toordinal()
-    theme = THEMES[day_ord % len(THEMES)]
+    base_theme = THEMES[day_ord % len(THEMES)]
+    theme = extract_theme_from_reference(day_ord, base_theme)
     vol_num = f"{(day_ord % 89) + 10:02d}"
 
     product_info = pkg.get("product_asset") or {}
