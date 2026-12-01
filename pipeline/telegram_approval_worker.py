@@ -97,12 +97,8 @@ def check_and_publish(target_date: str | None = None) -> int:
         elif any(k in lower for k in REVISE_KEYWORDS):
             decision = "REVISE"
             revise_note = text
-        elif "인스타만" in lower:
-            decision = "APPROVE_INSTA"
-        elif "스레드만" in lower:
-            decision = "APPROVE_THREADS"
         elif any(k in lower for k in APPROVE_KEYWORDS):
-            decision = "APPROVE_ALL"
+            decision = "APPROVE_INSTA"
             url_match = re.search(r"https://\S+", text)
             if url_match:
                 supplied_url = url_match.group(0).rstrip(".,)")

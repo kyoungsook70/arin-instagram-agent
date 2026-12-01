@@ -128,21 +128,14 @@ def send_daily_report(run_dir: Path) -> bool:
     )
     rec_time = best.get("recommended_human", pkg.get("recommended_upload_kst", ""))
 
-    threads_text = pkg.get("threads_text", "").strip()
-    threads_block = (
-        f"\n\n--- 스레드(Threads) 본문 ---\n{threads_text}" if threads_text else ""
-    )
-
     header = (
         f"[김작가 × 아린이 데일리 보고 · {pkg['date']}]\n"
         f"• 오늘 주제: {topic}\n"
         f"• 매칭 제품: {product_label}\n"
         f"• 추천 업로드 시각: {rec_time}\n\n"
         f"--- 인스타그램 캡션 ---\n"
-        f"{pkg['caption']}"
-        f"{threads_block}\n\n"
-        f"✅ 인스타+스레드 함께 올리기: '승인'\n"
-        f"📸 하나만 올리기: '인스타만' 또는 '스레드만'\n"
+        f"{pkg['caption']}\n\n"
+        f"✅ 인스타그램 4장 캐러셀 올리기: '승인'\n"
         f"🎨 사진 수정: '수정 제품 조금 더 작게'\n"
         f"✍️ 글 수정: '글수정 조금 더 발랄하게'\n"
         f"❌ 건너뛰기: '취소'"
