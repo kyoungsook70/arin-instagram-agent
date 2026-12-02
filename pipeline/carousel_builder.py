@@ -455,28 +455,29 @@ def extract_theme_from_reference(day_ord: int, fallback_theme: dict[str, str]) -
     )
     payload = {
         "contents": [{"parts": [{"inline_data": {"mime_type": mime, "data": b64}}, {"text": prompt}]}],
-        "generationConfig": {"temperature": 0.4, "responseMimeType": "application/json", "thinkingConfig": {"thinkingBudget": 0}},
+        "generationConfig": {"temperature": 0.4, "responseMimeType": "application/json"},
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
-    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        parts = data["candidates"][0]["content"]["parts"]
-        raw = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw).strip()
-        parsed = json.loads(raw)
-        hex_re = re.compile(r"^#[0-9A-Fa-f]{6}$")
-        merged = dict(fallback_theme)
-        for k in ("bg", "surface", "ink", "muted", "accent", "accent_soft", "line", "dark_bg", "dark_ink"):
-            if isinstance(parsed.get(k), str) and hex_re.match(parsed[k].strip()):
-                merged[k] = parsed[k].strip()
-        merged["name"] = f"Ref-Inspired ({chosen.stem})"
-        print(f"[디자인 레퍼런스 참고] {chosen.name} 무드 반영 완료")
-        return merged
-    except Exception as exc:
-        print(f"[디자인 레퍼런스 참고] 기본 테마 사용 ({exc})")
-        return fallback_theme
+    for model in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={urllib.parse.quote(api_key)}"
+        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data["candidates"][0]["content"]["parts"]
+            raw = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw).strip()
+            parsed = json.loads(raw)
+            hex_re = re.compile(r"^#[0-9A-Fa-f]{6}$")
+            merged = dict(fallback_theme)
+            for k in ("bg", "surface", "ink", "muted", "accent", "accent_soft", "line", "dark_bg", "dark_ink"):
+                if isinstance(parsed.get(k), str) and hex_re.match(parsed[k].strip()):
+                    merged[k] = parsed[k].strip()
+            merged["name"] = f"Ref-Inspired ({chosen.stem})"
+            print(f"[디자인 레퍼런스 참고] {chosen.name} 무드 반영 완료 ({model})")
+            return merged
+        except Exception as exc:
+            print(f"[디자인 레퍼런스 참고] {model} 시도 실패 ({exc})")
+    return fallback_theme
 
 
 def build_carousel_slides(

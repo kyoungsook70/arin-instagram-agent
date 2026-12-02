@@ -20,13 +20,21 @@ USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
-# 넥스젠화장품 비즈니스(뷰티·스킨케어·헬스·건강·미용) 기본 시드 키워드
+# 넥스젠화장품 5대 제품군에 맞춘 요일/날짜별 순환 시드 (매일 다른 제품군 + 다른 주제 보장!)
+DAILY_CATEGORY_SEEDS = [
+    ("크림", ["피부 장벽 크림", "겨울 재생크림", "안티에이징 크림"]),
+    ("세럼", ["EGF 수분세럼", "펩타이드 탄력세럼", "뿌리는 미스트세럼"]),
+    ("마스크팩", ["겨울 수분진정 마스크팩", "피부 진정 팩", "시술 후 진정 관리"]),
+    ("비비크림", ["촉촉한 재생비비", "겨울 비비크림 추천", "피부결 톤업 비비"]),
+    ("세럼", ["아미노산 영양세럼", "속건조 세럼 추천", "동안 피부 루틴"]),
+]
+
 DEFAULT_SEEDS = [
-    "겨울 스킨케어",
-    "피부 장벽",
-    "수부지 스킨케어",
-    "이너뷰티 건강",
-    "피부 재생 관리",
+    "겨울 피부 장벽",
+    "EGF 수분세럼",
+    "겨울 진정 마스크팩",
+    "촉촉한 비비크림",
+    "아미노산 영양세럼",
     "동안 피부 습관",
 ]
 
@@ -208,10 +216,8 @@ def score_and_select_topic(signals: dict[str, dict[str, list[str]]], today: dt.d
 
 def run_trend_strategy(output_dir: Path, seeds: list[str] | None = None, today: dt.date | None = None) -> dict[str, Any]:
     today = today or dt.date.today()
-    seed_list = seeds or DEFAULT_SEEDS
-    # 매일 3개 시드를 로테이션해 신호 다양성 확보
-    offset = (today.toordinal() * 2) % len(seed_list)
-    active_seeds = [seed_list[(offset + i) % len(seed_list)] for i in range(min(3, len(seed_list)))]
+    target_category, cat_seeds = DAILY_CATEGORY_SEEDS[today.toordinal() % len(DAILY_CATEGORY_SEEDS)]
+    active_seeds = seeds or cat_seeds
 
     signals: dict[str, dict[str, list[str]]] = {}
     for seed in active_seeds:
@@ -223,6 +229,7 @@ def run_trend_strategy(output_dir: Path, seeds: list[str] | None = None, today: 
 
     rss_trends = fetch_google_trends_rss("KR")
     selection = score_and_select_topic(signals, today)
+    selection["target_category"] = target_category
 
     result = {
         "date": today.isoformat(),

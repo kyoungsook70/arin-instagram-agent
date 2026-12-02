@@ -43,14 +43,20 @@ PRODUCT_CATEGORY_RULES = [
 ]
 
 
-def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]:
-    """오늘의 주제에 맞는 assets/products/<카테고리>/ 실제 제품 사진을 자동 선택합니다."""
+def select_product_asset(
+    topic: str,
+    seed: str,
+    date_str: str,
+    preferred_category: str | None = None,
+) -> dict[str, Any]:
+    """오늘의 로테이션 카테고리 및 주제에 맞는 실제 넥스젠 제품 사진을 자동 선택합니다."""
     combined = f"{topic} {seed}".lower()
-    matched_category = "세럼"
-    for cat, keywords in PRODUCT_CATEGORY_RULES:
-        if any(k.lower() in combined for k in keywords):
-            matched_category = cat
-            break
+    matched_category = preferred_category or "세럼"
+    if not preferred_category:
+        for cat, keywords in PRODUCT_CATEGORY_RULES:
+            if any(k.lower() in combined for k in keywords):
+                matched_category = cat
+                break
 
     def _list_images(cat_name: str) -> list[Path]:
         target_nfc = unicodedata.normalize("NFC", cat_name)
@@ -69,7 +75,6 @@ def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]
     candidates = _list_images(matched_category)
     chosen_category = matched_category
     if not candidates:
-        # 해당 카테고리가 비어 있으면 다른 카테고리에서 있는 제품 사진을 폴백 탐색
         for cat, _ in PRODUCT_CATEGORY_RULES:
             alt = _list_images(cat)
             if alt:
@@ -85,8 +90,16 @@ def select_product_asset(topic: str, seed: str, date_str: str) -> dict[str, Any]
             "note": f"assets/products/{matched_category}/ 폴더에 제품 사진을 넣으면 자동으로 화보에 반영됩니다.",
         }
 
-    idx = dt.date.fromisoformat(date_str).toordinal() % len(candidates)
-    chosen = candidates[idx]
+    # 같은 카테고리 안에서도 제품 라인(예: 엔진텐, 다이하드, 안개가인, 아미노에센스)별로 그룹화해 매일 다른 라인이 나오게 순환
+    groups: dict[str, list[Path]] = {}
+    for p in candidates:
+        line_key = re.sub(r"\d+$", "", unicodedata.normalize("NFC", p.stem)).strip()
+        groups.setdefault(line_key, []).append(p)
+    group_keys = sorted(groups.keys())
+    day_ord = dt.date.fromisoformat(date_str).toordinal()
+    chosen_group = groups[group_keys[day_ord % len(group_keys)]]
+    chosen = chosen_group[(day_ord // max(len(group_keys), 1)) % len(chosen_group)]
+
     return {
         "category": chosen_category,
         "product_file": str(chosen),
@@ -287,13 +300,11 @@ def generate_viral_copy_with_gemini(
 반드시 마크다운 없이 아래 순수 JSON만 반환해라:
 {{"instagram_caption": "...", "threads_text": "..."}}"""
 
-    for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    for model in ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite"):
         gen_cfg: dict[str, Any] = {
             "temperature": 0.9,
             "responseMimeType": "application/json",
         }
-        if model.startswith("gemini-2.5"):
-            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
 
         payload = {
             "contents": [{"parts": [{"text": system_prompt}]}],
@@ -460,7 +471,12 @@ def build_arin_package(
     image_file: str | None = None,
 ) -> dict[str, Any]:
     sel = strategy["selection"]
-    product_info = select_product_asset(sel["chosen_topic"], sel["seed"], strategy["date"])
+    product_info = select_product_asset(
+        sel["chosen_topic"],
+        sel["seed"],
+        strategy["date"],
+        preferred_category=sel.get("target_category"),
+    )
     prompt = build_image_prompt(strategy, product_info)
     fallback_caption, tags = build_caption(strategy, product_info)
     fallback_threads = build_threads_post(strategy, product_info)
