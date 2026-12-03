@@ -88,6 +88,7 @@ jobs:
           git config user.email "arin-bot@users.noreply.github.com"
           git add -f daily_runs/latest_pending.json 2>/dev/null || true
           git add -f daily_runs/publish_history.json 2>/dev/null || true
+          git add -f daily_runs/used_bank_ids.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore: update daily pending state (${{ steps.run_pipeline.outputs.today_kst }})"
             git push

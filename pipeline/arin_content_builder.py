@@ -235,16 +235,56 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
 VOICE_GUIDE_FILE = PROJECT_ROOT / "assets" / "model" / "ARIN_VOICE.md"
 PRODUCTS_KB_FILE = PROJECT_ROOT / "assets" / "products" / "PRODUCTS_KB.md"
 CONTENT_BANK_FILE = PROJECT_ROOT / "assets" / "content_bank_300.json"
+USED_BANK_IDS_FILE = PROJECT_ROOT / "daily_runs" / "used_bank_ids.json"
 
-# 유입(TOFU) : 설득(MOFU) : 전환(BOFU) = 2 : 2 : 1 퍼널 로테이션
-FUNNEL_ROTATION = ("TOFU", "MOFU", "TOFU", "MOFU", "BOFU")
+# 유입(TOFU 100) : 설득(MOFU 100) : 전환(BOFU 100) = 1 : 1 : 1 로테이션 (300일 중복 0회)
+FUNNEL_ROTATION = ("TOFU", "MOFU", "BOFU")
+
+
+def load_used_bank_ids(path: Path = USED_BANK_IDS_FILE) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data.get("used", []) if isinstance(data, dict) else []
+    except Exception:
+        return []
+
+
+def record_used_bank_id(
+    date_str: str,
+    item: dict[str, Any],
+    path: Path = USED_BANK_IDS_FILE,
+) -> None:
+    """이미 발행·생성한 질문 ID를 누적 기록해 300일간 중복을 방지합니다."""
+    records = load_used_bank_ids(path)
+    qid = item.get("id")
+    if not qid:
+        return
+    # 같은 날짜 재실행 시 중복 append 방지
+    records = [r for r in records if not (r.get("date") == date_str and r.get("id") == qid)]
+    records.append(
+        {
+            "date": date_str,
+            "id": qid,
+            "funnel": item.get("funnel"),
+            "question": item.get("question"),
+            "source_url": item.get("source_url"),
+        }
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"total_used": len(records), "used": records}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
 
 def select_daily_content_bank_item(
     date_str: str,
     product_info: dict[str, Any],
+    used_ids_override: set[str] | None = None,
 ) -> dict[str, Any] | None:
-    """300개 질문 콘텐츠 뱅크에서 오늘 퍼널(2:2:1)과 제품에 맞는 비중복 질문 1개를 선택합니다."""
+    """300개 질문 콘텐츠 뱅크에서 1:1:1 퍼널과 미사용 ID 이력을 기준으로 비중복 질문 1개를 선택합니다."""
     if not CONTENT_BANK_FILE.is_file():
         return None
     try:
@@ -265,14 +305,20 @@ def select_daily_content_bank_item(
     if not funnel_items:
         funnel_items = items
 
-    # 같은 퍼널 내에서도 매일 다른 인덱스가 선택되도록 카운트 (TOFU/MOFU는 5일 중 2회, BOFU는 1회)
-    cycle_num = day_ord // len(FUNNEL_ROTATION)
-    pos_in_cycle = day_ord % len(FUNNEL_ROTATION)
-    prior_same_funnel = sum(1 for f in FUNNEL_ROTATION[:pos_in_cycle] if f == target_funnel)
-    freq_per_cycle = sum(1 for f in FUNNEL_ROTATION if f == target_funnel)
-    funnel_day_index = cycle_num * freq_per_cycle + prior_same_funnel
+    # 이미 발행/사용된 질문 ID는 완전히 제외 (해당 퍼널 100개를 모두 소진했을 때만 새 사이클 시작)
+    if used_ids_override is not None:
+        used_ids = used_ids_override
+    else:
+        used_ids = {
+            r.get("id")
+            for r in load_used_bank_ids()
+            if r.get("id") and r.get("date") != date_str
+        }
+    available = [it for it in funnel_items if it.get("id") not in used_ids]
+    if not available:
+        available = funnel_items
 
-    # 오늘 제품/카테고리와 연관된 질문들을 앞쪽으로 정렬하되, 매일 새로운 질문이 순환되도록 인덱싱
+    # 오늘 제품/카테고리와 연관된 미사용 질문을 우선 선택
     cat = unicodedata.normalize("NFC", str(product_info.get("category") or ""))
     pname = unicodedata.normalize("NFC", str(product_info.get("product_name") or "")).lower()
     hints = [cat]
@@ -293,9 +339,8 @@ def select_daily_content_bank_item(
         blob = f"{item.get('category', '')} {item.get('question', '')} {item.get('answer', '')} {item.get('hook_point', '')}".lower()
         return sum(1 for h in hints if h and h.lower() in blob)
 
-    # 관련도 높은 그룹과 전체 풀을 안정적으로 섞어 300일 동안 중복 없이 순환
-    ordered = sorted(funnel_items, key=lambda it: (-_relevance(it), it.get("id", "")))
-    return ordered[funnel_day_index % len(ordered)]
+    ordered = sorted(available, key=lambda it: (-_relevance(it), it.get("id", "")))
+    return ordered[0]
 
 
 def _read_optional_text(path: Path) -> str:
@@ -340,29 +385,35 @@ def generate_viral_copy_with_gemini(
             f"- 일반인 궁금증 질문: {bank_item.get('question')}\n"
             f"- 검증된 핵심 팩트: {bank_item.get('answer')}\n"
             f"- 후킹/반전 포인트: {bank_item.get('hook_point')}\n"
-            "※ 위 질문과 팩트를 딱딱한 강의처럼 쓰지 말고, 아린이가 실제로 궁금해서 알아보고 써본 1인칭 일상 썰·발견처럼 자연스럽게 녹여내라!\n"
+            f"- 확인 가능한 출처: {bank_item.get('source')} ({bank_item.get('source_url')})\n"
+            "※ 위 검증된 팩트와 출처를 중심으로 일반인이 쉽게 이해할 수 있는 뷰티 큐레이터·에디터 톤으로 풀어내라.\n"
         )
 
-    system_prompt = f"""너는 팔로워 20만 명을 보유한 20대 한국 뷰티 인플루언서 '아린(Arin)' 본인이다.
-오늘 네 일상 사진과 함께 인스타그램 피드와 스레드에 올릴 **진짜 조회수·저장·댓글이 터지는 1인칭 리뷰**를 작성해라.
+    system_prompt = f"""너는 넥스젠화장품의 공식 AI 뷰티 큐레이터이자 스킨케어 에디터 '아린(Arin)'이다.
+어려운 바이오·피부과학 정보와 넥스젠화장품의 검증된 제품 스펙을 일반인이 10초 만에 이해하고 저장하고 싶게 풀어주는 인스타그램 피드를 작성해라.
 
-[아린 뷰티 인플루언서 보이스 가이드]
+[아린 보이스 & 신뢰 원칙]
 {voice_guide}
+
+[절대 금지 — 브랜드 신뢰 & 화장품 표시·광고 준수]
+- AI 가상 모델이 실제로 제품을 사용해 본 것처럼 꾸미는 **가상 체험담·허위 사용 후기 절대 금지**!
+  (예: "내가 직접 2주 써봤는데", "어제 밤에 발랐더니 아침에 피부가", "오후 3시에 거울 보고 놀랐다", "내 화장대 필수템" 같은 1인칭 가상 체험 표현 사용 금지)
+- 대신 **검증된 성분 원리, 특허·임상 수치, 제품 설계 특징, 사용 가이드**를 친근하고 세련된 큐레이터 톤("~알고 계셨나요?", "핵심만 정리해 드릴게요", "이런 피부 고민이라면 체크해 보세요")으로 전달해라.
 
 [넥스젠화장품 실제 제품 정보]
 {products_kb}
 
 [오늘의 포스팅 조건]
 - 오늘 트렌드 키워드: {topic} (연관 키워드: {', '.join(candidates)})
-- 오늘 사진 속 실제 제품: {product_cat} / {product_label}
+- 오늘 소개할 실제 제품: {product_cat} / {product_label}
 - 인스타그램 마지막 줄에 넣을 해시태그 (3~4개): {short_tags}
 {bank_block}{extra_block}
 [반드시 지켜야 할 작성 기준]
 1. 인스타그램 캡션(220~420자):
-   - 첫 줄에 스크롤을 무조건 멈추게 하는 강력한 인플루언서 훅 배치 (밋밋한 날씨 인사·일반론 절대 금지!).
-   - 오늘 제품({product_label})의 실제 제형·사용감·차별점을 오감 디테일로 생생하게 묘사 ("솔직히 처음엔...", "오후 3시에 거울 보고..." 같은 리얼 입말).
-   - 중간에 📌 또는 💡 이모지 1개로 '내가 제일 효과 본 활용 팁' 2줄 정도 깔끔하게 추가 (총 이모지 2~4개).
-   - 마지막에 팔로워가 1초 만에 댓글 달고 싶어지는 가벼운 질문 1줄 + 해시태그({short_tags}).
+   - 첫 줄에 일반인의 호기심이나 기존 상식을 깨는 강력한 팩트 훅 배치 (밋밋한 날씨 인사·가상 체험담 금지!).
+   - 오늘의 300선 검증 팩트와 오늘 제품({product_label})의 실제 성분·설계 특징(무방부제 멸균, 특허 단백질, 제형 특성 등)을 알기 쉽게 연결해 설명.
+   - 중간에 📌 또는 💡 이모지 1개로 '체크 포인트 / 올바른 활용 가이드' 2줄 깔끔하게 정리 (총 이모지 2~4개).
+   - 마지막에 팔로워가 댓글이나 저장을 하고 싶어지는 가벼운 질문 1줄 + 해시태그({short_tags}).
 2. 스레드(Threads) 본문(180~320자, 해시태그 0개, 이모지 0~1개):
    - 인스타 글 복붙 절대 금지!
    - **무조건 친근한 반말체**(~지?, ~거든, ~더라, ~잖아, ~해봐, ~야) 사용! 해요체 절대 금지!
@@ -554,6 +605,8 @@ def build_arin_package(
     fallback_threads = build_threads_post(strategy, product_info)
 
     bank_item = select_daily_content_bank_item(strategy["date"], product_info)
+    if bank_item:
+        record_used_bank_id(strategy["date"], bank_item)
     ai_triple = generate_viral_copy_with_gemini(
         strategy, product_info, tags, bank_item=bank_item
     )
