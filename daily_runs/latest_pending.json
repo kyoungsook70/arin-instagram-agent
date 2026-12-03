@@ -19,7 +19,7 @@
     "product_name": "아미노산영양세럼_아미노에센스1",
     "note": "실제 넥스젠화장품 제품 사진 선택됨 (세럼/아미노산영양세럼_아미노에센스1.jpg)"
   },
-  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796335596/nexgen-arin-daily/adjkc0b2o1wfbmhxic5h.jpg",
+  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796340273/nexgen-arin-daily/wyfte3dj7bmuo2zml1cb.jpg",
   "public_image_urls": [
     "https://res.cloudinary.com/sbukz9we/image/upload/v1796335596/nexgen-arin-daily/adjkc0b2o1wfbmhxic5h.jpg",
     "https://res.cloudinary.com/sbukz9we/image/upload/v1796335597/nexgen-arin-daily/rwweynoucy2poegumgyk.jpg",
@@ -29,5 +29,6 @@
   "recommended_upload_kst": "2026-12-04T12:08:00+09:00",
   "safety_warnings": [],
   "image_gen_error": null,
-  "status": "WAITING_APPROVAL"
+  "status": "WAITING_APPROVAL",
+  "last_update_id": 861529528
 }
