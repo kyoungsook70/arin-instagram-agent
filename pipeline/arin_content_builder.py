@@ -234,6 +234,68 @@ def build_image_prompt(strategy: dict[str, Any], product_info: dict[str, Any]) -
 
 VOICE_GUIDE_FILE = PROJECT_ROOT / "assets" / "model" / "ARIN_VOICE.md"
 PRODUCTS_KB_FILE = PROJECT_ROOT / "assets" / "products" / "PRODUCTS_KB.md"
+CONTENT_BANK_FILE = PROJECT_ROOT / "assets" / "content_bank_300.json"
+
+# 유입(TOFU) : 설득(MOFU) : 전환(BOFU) = 2 : 2 : 1 퍼널 로테이션
+FUNNEL_ROTATION = ("TOFU", "MOFU", "TOFU", "MOFU", "BOFU")
+
+
+def select_daily_content_bank_item(
+    date_str: str,
+    product_info: dict[str, Any],
+) -> dict[str, Any] | None:
+    """300개 질문 콘텐츠 뱅크에서 오늘 퍼널(2:2:1)과 제품에 맞는 비중복 질문 1개를 선택합니다."""
+    if not CONTENT_BANK_FILE.is_file():
+        return None
+    try:
+        data = json.loads(CONTENT_BANK_FILE.read_text(encoding="utf-8"))
+        items = data.get("items") or []
+    except Exception:
+        return None
+    if not items:
+        return None
+
+    try:
+        day_ord = dt.date.fromisoformat(date_str).toordinal()
+    except Exception:
+        day_ord = dt.date.today().toordinal()
+
+    target_funnel = FUNNEL_ROTATION[day_ord % len(FUNNEL_ROTATION)]
+    funnel_items = [it for it in items if it.get("funnel") == target_funnel]
+    if not funnel_items:
+        funnel_items = items
+
+    # 같은 퍼널 내에서도 매일 다른 인덱스가 선택되도록 카운트 (TOFU/MOFU는 5일 중 2회, BOFU는 1회)
+    cycle_num = day_ord // len(FUNNEL_ROTATION)
+    pos_in_cycle = day_ord % len(FUNNEL_ROTATION)
+    prior_same_funnel = sum(1 for f in FUNNEL_ROTATION[:pos_in_cycle] if f == target_funnel)
+    freq_per_cycle = sum(1 for f in FUNNEL_ROTATION if f == target_funnel)
+    funnel_day_index = cycle_num * freq_per_cycle + prior_same_funnel
+
+    # 오늘 제품/카테고리와 연관된 질문들을 앞쪽으로 정렬하되, 매일 새로운 질문이 순환되도록 인덱싱
+    cat = unicodedata.normalize("NFC", str(product_info.get("category") or ""))
+    pname = unicodedata.normalize("NFC", str(product_info.get("product_name") or "")).lower()
+    hints = [cat]
+    if "안개가인" in pname or "미스트" in pname:
+        hints += ["안개가인", "미스트", "거미독", "전갈독", "보툴레닌"]
+    elif "스파이더" in pname or "거미" in pname:
+        hints += ["거미줄", "스파이더", "탄력", "콜라겐", "크림"]
+    elif "엔진텐" in pname or "egf" in pname:
+        hints += ["EGF", "성장인자", "1ppm", "삶은 달걀", "세럼"]
+    elif "아미노" in pname:
+        hints += ["아미노산", "인공세포액", "분자화장품", "pH"]
+    elif "비비" in pname or "bb" in pname:
+        hints += ["무방부제", "멸균", "식물추출물", "피부 장벽", "민감"]
+    elif "마스크" in pname or "방패" in pname:
+        hints += ["장벽", "진정", "보습", "흡수", "500달톤", "팽윤법"]
+
+    def _relevance(item: dict[str, Any]) -> int:
+        blob = f"{item.get('category', '')} {item.get('question', '')} {item.get('answer', '')} {item.get('hook_point', '')}".lower()
+        return sum(1 for h in hints if h and h.lower() in blob)
+
+    # 관련도 높은 그룹과 전체 풀을 안정적으로 섞어 300일 동안 중복 없이 순환
+    ordered = sorted(funnel_items, key=lambda it: (-_relevance(it), it.get("id", "")))
+    return ordered[funnel_day_index % len(ordered)]
 
 
 def _read_optional_text(path: Path) -> str:
@@ -254,6 +316,7 @@ def generate_viral_copy_with_gemini(
     product_info: dict[str, Any],
     tags: list[str],
     extra_instruction: str = "",
+    bank_item: dict[str, Any] | None = None,
 ) -> tuple[str, str, str] | None:
     """Gemini로 아린이 1인칭 데일리 리뷰(인스타 캡션 + 스레드 본문)를 매일 새로 생성합니다."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -270,6 +333,15 @@ def generate_viral_copy_with_gemini(
     voice_guide = _read_optional_text(VOICE_GUIDE_FILE)
     products_kb = _read_optional_text(PRODUCTS_KB_FILE)
     extra_block = f"\n[사용자 추가 수정 요청]\n{extra_instruction}\n" if extra_instruction else ""
+    bank_block = ""
+    if bank_item:
+        bank_block = (
+            f"\n[오늘의 300선 콘텐츠 뱅크 소재 ({bank_item.get('id')} · {bank_item.get('funnel_label')})]\n"
+            f"- 일반인 궁금증 질문: {bank_item.get('question')}\n"
+            f"- 검증된 핵심 팩트: {bank_item.get('answer')}\n"
+            f"- 후킹/반전 포인트: {bank_item.get('hook_point')}\n"
+            "※ 위 질문과 팩트를 딱딱한 강의처럼 쓰지 말고, 아린이가 실제로 궁금해서 알아보고 써본 1인칭 일상 썰·발견처럼 자연스럽게 녹여내라!\n"
+        )
 
     system_prompt = f"""너는 팔로워 20만 명을 보유한 20대 한국 뷰티 인플루언서 '아린(Arin)' 본인이다.
 오늘 네 일상 사진과 함께 인스타그램 피드와 스레드에 올릴 **진짜 조회수·저장·댓글이 터지는 1인칭 리뷰**를 작성해라.
@@ -284,7 +356,7 @@ def generate_viral_copy_with_gemini(
 - 오늘 트렌드 키워드: {topic} (연관 키워드: {', '.join(candidates)})
 - 오늘 사진 속 실제 제품: {product_cat} / {product_label}
 - 인스타그램 마지막 줄에 넣을 해시태그 (3~4개): {short_tags}
-{extra_block}
+{bank_block}{extra_block}
 [반드시 지켜야 할 작성 기준]
 1. 인스타그램 캡션(220~420자):
    - 첫 줄에 스크롤을 무조건 멈추게 하는 강력한 인플루언서 훅 배치 (밋밋한 날씨 인사·일반론 절대 금지!).
@@ -481,7 +553,10 @@ def build_arin_package(
     fallback_caption, tags = build_caption(strategy, product_info)
     fallback_threads = build_threads_post(strategy, product_info)
 
-    ai_triple = generate_viral_copy_with_gemini(strategy, product_info, tags)
+    bank_item = select_daily_content_bank_item(strategy["date"], product_info)
+    ai_triple = generate_viral_copy_with_gemini(
+        strategy, product_info, tags, bank_item=bank_item
+    )
     if ai_triple:
         caption, threads_text, copy_source = ai_triple
     else:
@@ -504,6 +579,7 @@ def build_arin_package(
         "agent": "아린이 (Arin · Fixed Model Image & Copy Agent)",
         "brand": "넥스젠화장품",
         "copy_source": copy_source,
+        "content_bank_item": bank_item,
         "aspect_ratio": "4:5",
         "resolution": "1080x1350",
         "product_asset": product_info,
