@@ -87,6 +87,8 @@ def check_and_publish(target_date: str | None = None) -> int:
         text = (msg.get("text") or "").strip()
         if not text:
             continue
+        if text.startswith(("위드리빙", "땅콩")):
+            continue
         newest_update_id = max(newest_update_id, upd_id)
         lower = text.lower()
         if any(k in lower for k in CANCEL_KEYWORDS):
