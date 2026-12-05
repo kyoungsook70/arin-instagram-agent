@@ -1,5 +1,5 @@
 {
-  "total_used": 1,
+  "total_used": 2,
   "used": [
     {
       "date": "2026-12-04",
@@ -7,6 +7,13 @@
       "funnel": "MOFU",
       "question": "화장품에 들어간다는 '인공세포액'은 도대체 어떤 성분들로 이루어져 있나요?",
       "source_url": "https://notebook.google.com/notebook/b518d745-9c67-4c5a-896f-685e2e258d6d"
+    },
+    {
+      "date": "2026-12-05",
+      "id": "BOFU-018",
+      "funnel": "BOFU",
+      "question": "하이브리드 단백질은 크림·세럼·미스트·스틱 중 어떤 제형에 넣어야 효과가 가장 좋나요?",
+      "source_url": "https://nexgenbiotech.com/faq.html"
     }
   ]
 }
