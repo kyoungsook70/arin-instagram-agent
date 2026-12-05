@@ -164,15 +164,15 @@ def get_nexgen_scale_spec(category: str, product_name: str) -> tuple[str, str]:
             "Arin holds both ends of the long rectangular box horizontally in front of her chest with both hands",
         )
 
-    # 3) 스포이드 병제품 (엔진텐, 아미노에센스, 다이하드 등 콤팩트 사각 스포이드 병)
-    if any(k in name for k in ("엔진텐", "다이하드", "아미노", "병")) or cat in ("세럼", "에센스"):
+    # 3) 스포이드 병제품 (실제 병 형태인 엔진텐·다이하드만 지정; 아미노에센스는 정사각 박스!)
+    if any(k in name for k in ("엔진텐", "다이하드", "병")):
         return (
-            "compact square glass dropper bottle, about 9-10cm tall including the dropper cap and 3.5-4cm wide "
-            "(small luxury 30ml bottle, about the height of Arin's cheek to chin, fits neatly inside fingertips)",
-            "Arin holds the small square glass dropper bottle lightly between her thumb and fingertips right beside her cheek",
+            "EXACT same packaging shown in the 3rd reference image (if it is a small box, keep it as a compact 10x10x8cm palm-sized box; "
+            "if it is a compact glass dropper bottle, keep it about 9-10cm tall)",
+            "Arin holds the exact product from the 3rd reference image naturally with one hand beside her cheek/collarbone",
         )
 
-    # 4) 1회용 멸균 미니 파우치 / 정사각 멸균 박스 (스파이더크림, 수퍼크림, 재생비비 등)
+    # 4) 1회용 멸균 미니 파우치 / 정사각 멸균 박스 (아미노에센스, 스파이더크림, 수퍼크림, 재생비비 등)
     if "파우치" in name or "오일러" in name:
         return (
             "tiny square single-use sterile cosmetic sachet pouch, about 5x5cm "
@@ -180,11 +180,12 @@ def get_nexgen_scale_spec(category: str, product_name: str) -> tuple[str, str]:
             "Arin pinches the tiny 5x5cm square sterile pouch delicately between her thumb and index finger beside her cheek",
         )
 
-    if cat in ("크림", "비비크림"):
+    if cat in ("크림", "비비크림") or "아미노" in name or "수퍼" in name or "스파이더" in name:
         return (
-            "compact cube-shaped flip-top skincare box (about 10x10x8cm, fits in one palm) OR its tiny 5x5cm square single-use sterile pouch inside "
-            "— match the exact packaging type shown in the 3rd reference image strictly without enlarging it",
-            "Arin holds the compact palm-sized box with one hand (or delicately pinches the tiny 5x5cm square sterile pouch between fingertips if the reference shows a single pouch)",
+            "compact cube-shaped luxury skincare box (about 10x10x8cm, fits neatly in one palm) "
+            "— match the EXACT box shape, color, and design shown in the 3rd reference image strictly; "
+            "NEVER turn this box into a glass bottle or dropper bottle",
+            "Arin holds the exact compact palm-sized box from the 3rd reference image gently near her collarbone with one hand",
         )
 
     # 5) 마스크팩 (방패 마스크팩 등)

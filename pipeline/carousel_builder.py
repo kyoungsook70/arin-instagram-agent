@@ -278,34 +278,51 @@ def build_slide_1_html(theme: dict[str, str], hero_uri: str, hook: str, product_
 def build_slide_2_html(theme: dict[str, str], editorial_uri: str, product_title: str, subtitle: str, detail: str) -> str:
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
     {_base_css(theme)}
-    .wrap {{ position:relative; width:100%; height:100%; background:{theme['dark_bg']}; }}
-    .bg-img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }}
-    .top-grad {{ position:absolute; top:0; left:0; right:0; height:240px; background:linear-gradient(to bottom, rgba(16,13,11,0.48), rgba(16,13,11,0)); }}
+    .wrap {{
+      position:relative; width:100%; height:100%;
+      background:linear-gradient(165deg, {theme['bg']} 0%, {theme['surface']} 100%);
+      padding:48px 58px 52px; display:flex; flex-direction:column; justify-content:space-between;
+    }}
     .masthead {{
-      position:absolute; top:48px; left:58px; right:58px;
       display:flex; justify-content:space-between; align-items:center;
-      color:rgba(255,255,255,0.92); font-size:22px; letter-spacing:0.18em;
-      border-bottom:1px solid rgba(255,255,255,0.28); padding-bottom:18px;
+      color:{theme['muted']}; font-size:22px; letter-spacing:0.18em;
+      border-bottom:1.5px solid {theme['line']}; padding-bottom:18px;
     }}
-    .glass-card {{
-      position:absolute; left:52px; right:52px; bottom:52px;
-      background:rgba(22, 19, 17, 0.62); backdrop-filter:blur(22px);
-      border:1px solid rgba(255,255,255,0.24); border-radius:30px;
-      padding:40px 44px; color:#fff;
+    .photo-frame {{
+      position:relative; width:100%; height:700px; margin:28px 0;
+      border-radius:30px; overflow:hidden; background:#FFFFFF;
+      border:1.5px solid {theme['line']};
+      box-shadow:0 24px 54px rgba(24,20,16,0.10);
+      display:flex; align-items:center; justify-content:center;
     }}
-    .kicker {{ font-size:21px; letter-spacing:0.18em; color:#E4C796; font-weight:700; margin-bottom:14px; }}
-    .title {{ font-size:48px; font-weight:800; letter-spacing:-0.02em; margin-bottom:12px; }}
-    .sub {{ font-size:28px; font-weight:600; color:#F2E4CE; margin-bottom:18px; }}
-    .desc {{ font-size:27px; line-height:1.55; color:rgba(255,255,255,0.9); word-break:keep-all; }}
+    .photo-frame img {{
+      width:100%; height:100%; object-fit:cover; object-position:center;
+    }}
+    .photo-tag {{
+      position:absolute; top:24px; left:24px;
+      background:rgba(22,19,17,0.72); color:#F4E6CE;
+      padding:9px 20px; border-radius:999px;
+      font-size:19px; font-weight:700; letter-spacing:0.12em;
+    }}
+    .info-card {{
+      background:{theme['dark_bg']}; color:{theme['dark_ink']};
+      border-radius:28px; padding:34px 40px;
+    }}
+    .kicker {{ font-size:20px; letter-spacing:0.18em; color:#E4C796; font-weight:700; margin-bottom:10px; }}
+    .title {{ font-size:44px; font-weight:800; letter-spacing:-0.02em; margin-bottom:8px; }}
+    .sub {{ font-size:26px; font-weight:600; color:#F2E4CE; margin-bottom:12px; }}
+    .desc {{ font-size:25px; line-height:1.52; color:rgba(255,255,255,0.88); word-break:keep-all; }}
     </style></head><body>
       <div class="wrap">
-        <img class="bg-img" src="{editorial_uri}" />
-        <div class="top-grad"></div>
         <div class="masthead">
-          <span class="serif">TEXTURE &amp; FORMULA</span>
+          <span class="serif">REAL PRODUCT CLOSE-UP</span>
           <span>02 / 04</span>
         </div>
-        <div class="glass-card">
+        <div class="photo-frame">
+          <img src="{editorial_uri}" />
+          <div class="photo-tag">NEXGEN OFFICIAL PRODUCT</div>
+        </div>
+        <div class="info-card">
           <div class="kicker">WHY THIS ONE WORKS</div>
           <div class="title">{html.escape(product_title)}</div>
           <div class="sub">{html.escape(subtitle)}</div>
@@ -315,7 +332,32 @@ def build_slide_2_html(theme: dict[str, str], editorial_uri: str, product_title:
     </body></html>"""
 
 
-def build_slide_3_html(theme: dict[str, str], topic: str, product_title: str) -> str:
+def build_slide_3_html(
+    theme: dict[str, str],
+    topic: str,
+    product_title: str,
+    bank_item: dict[str, Any] | None = None,
+) -> str:
+    if bank_item and bank_item.get("question") and bank_item.get("answer"):
+        eyebrow = f"FACT CHECK · {bank_item.get('funnel_label') or topic}"
+        q_text = str(bank_item["question"]).strip()
+        a_text = str(bank_item["answer"]).strip()
+        hook_pt = str(bank_item.get("hook_point") or product_title).strip()
+        if len(q_text) > 54:
+            q_text = q_text[:53].rstrip() + "…"
+        if len(a_text) > 135:
+            a_text = a_text[:134].rstrip() + "…"
+        card1_badge, card1_title, card1_desc = "Q. 궁금증", "많이 물어보는 질문", q_text
+        card2_badge, card2_title, card2_desc = "✓ 검증된 팩트", hook_pt[:34], a_text
+        headline = "알고 쓰면 피부가 달라지는<br/>오늘의 스킨케어 팩트체크"
+    else:
+        eyebrow = f"SKINCARE CHECK · {topic}"
+        headline = "딱 한 끗 차이가<br/>피부 컨디션을 갈라요"
+        card1_badge, card1_title = "✕ 흔한 실수", "수분 날아간 뒤 무겁게 덧바르기"
+        card1_desc = "세안 후 건조해진 피부에 유분만 얹으면 겉돌고 속당김이 쉽게 반복됩니다."
+        card2_badge, card2_title = "✓ 큐레이터 기준", f"{product_title}으로 첫 단계 밀착"
+        card2_desc = "피부 구성과 유사한 베이스를 세안 직후 얇게 밀착시켜 장벽 밸런스를 지켜주세요."
+
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
     {_base_css(theme)}
     .wrap {{ width:100%; height:100%; padding:54px 62px; display:flex; flex-direction:column; justify-content:space-between; }}
@@ -325,8 +367,8 @@ def build_slide_3_html(theme: dict[str, str], topic: str, product_title: str) ->
       border-bottom:1.5px solid {theme['line']}; padding-bottom:18px;
     }}
     .head {{ margin-top:34px; }}
-    .eyebrow {{ font-size:23px; font-weight:700; letter-spacing:0.14em; color:{theme['accent']}; margin-bottom:14px; }}
-    .h1 {{ font-size:54px; line-height:1.25; font-weight:900; letter-spacing:-0.03em; word-break:keep-all; }}
+    .eyebrow {{ font-size:23px; font-weight:700; letter-spacing:0.10em; color:{theme['accent']}; margin-bottom:14px; }}
+    .h1 {{ font-size:52px; line-height:1.25; font-weight:900; letter-spacing:-0.03em; word-break:keep-all; }}
     .grid {{ display:flex; flex-direction:column; gap:26px; margin:34px 0; flex:1; justify-content:center; }}
     .card {{
       background:{theme['surface']}; border:1.5px solid {theme['line']}; border-radius:28px;
@@ -339,8 +381,8 @@ def build_slide_3_html(theme: dict[str, str], topic: str, product_title: str) ->
     }}
     .badge.bad {{ background:rgba(180,60,60,0.12); color:#A63A3A; }}
     .badge.ok {{ background:{theme['accent']}; color:#FFFFFF; }}
-    .card-title {{ font-size:34px; font-weight:800; margin-bottom:14px; letter-spacing:-0.02em; }}
-    .card-desc {{ font-size:27px; line-height:1.55; color:{theme['muted']}; word-break:keep-all; }}
+    .card-title {{ font-size:32px; font-weight:800; margin-bottom:14px; letter-spacing:-0.02em; word-break:keep-all; }}
+    .card-desc {{ font-size:26px; line-height:1.55; color:{theme['muted']}; word-break:keep-all; }}
     .card.good .card-desc {{ color:{theme['ink']}; }}
     .foot {{
       display:flex; justify-content:space-between; align-items:center;
@@ -350,34 +392,45 @@ def build_slide_3_html(theme: dict[str, str], topic: str, product_title: str) ->
     </style></head><body>
       <div class="wrap">
         <div class="masthead">
-          <span class="serif">SKINCARE CHECKLIST</span>
+          <span class="serif">BEAUTY FACT CHECK</span>
           <span>03 / 04</span>
         </div>
         <div class="head">
-          <div class="eyebrow">DON'T vs DO · {html.escape(topic)}</div>
-          <div class="h1">아직도 이렇게 바르시나요?<br/>딱 한 끗 차이가 피부결을 갈라요</div>
+          <div class="eyebrow">{html.escape(eyebrow)}</div>
+          <div class="h1">{headline}</div>
         </div>
         <div class="grid">
           <div class="card">
-            <div class="badge bad">✕ 흔한 실수</div>
-            <div class="card-title">수분 날아간 뒤 두껍게 덧바르기</div>
-            <div class="card-desc">세안 후 물기가 다 마른 피부에 무거운 크림만 얹으면 겉돌고 오후 3시에 화장이 바로 뜹니다.</div>
+            <div class="badge bad">{html.escape(card1_badge)}</div>
+            <div class="card-title">{html.escape(card1_title)}</div>
+            <div class="card-desc">{html.escape(card1_desc)}</div>
           </div>
           <div class="card good">
-            <div class="badge ok">✓ 아린의 기준</div>
-            <div class="card-title">{html.escape(product_title)}으로 첫 수분층 먼저</div>
-            <div class="card-desc">세안 직후 30초 안에 가볍게 수분막을 먼저 밀착시켜 두면, 히터 바람 속에서도 속광이 오래 남아요.</div>
+            <div class="badge ok">{html.escape(card2_badge)}</div>
+            <div class="card-title">{html.escape(card2_title)}</div>
+            <div class="card-desc">{html.escape(card2_desc)}</div>
           </div>
         </div>
         <div class="foot">
           <span>@WITHNEXGEN</span>
-          <span>NEXT: SAVE ROUTINE →</span>
+          <span>NEXT: SAVE SUMMARY →</span>
         </div>
       </div>
     </body></html>"""
 
 
-def build_slide_4_html(theme: dict[str, str], topic: str, product_title: str) -> str:
+def build_slide_4_html(
+    theme: dict[str, str],
+    topic: str,
+    product_title: str,
+    bank_item: dict[str, Any] | None = None,
+) -> str:
+    hook_pt = str((bank_item or {}).get("hook_point") or f"{product_title} 핵심 성분 체크").strip()
+    if len(hook_pt) > 34:
+        hook_pt = hook_pt[:33].rstrip() + "…"
+    step1 = f"오늘의 핵심 키워드: {hook_pt}"
+    step2 = f"추천 케어: {product_title}으로 자극 없이 얇게 레이어링"
+    step3 = "방부제·식물추출물 부담 없는 정량 스킨케어 루틴 유지"
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
     {_base_css(theme)}
     body {{ background:{theme['dark_bg']}; color:{theme['dark_ink']}; }}
@@ -389,13 +442,13 @@ def build_slide_4_html(theme: dict[str, str], topic: str, product_title: str) ->
     }}
     .center {{ margin:auto 0; }}
     .kicker {{ font-size:23px; letter-spacing:0.2em; color:#D8BA88; font-weight:700; margin-bottom:22px; }}
-    .quote {{ font-size:56px; line-height:1.34; font-weight:700; letter-spacing:-0.025em; margin-bottom:44px; word-break:keep-all; }}
+    .quote {{ font-size:54px; line-height:1.34; font-weight:700; letter-spacing:-0.025em; margin-bottom:44px; word-break:keep-all; }}
     .steps {{ display:flex; flex-direction:column; gap:20px; margin-bottom:46px; }}
     .step {{
       display:flex; align-items:flex-start; gap:22px;
       padding:24px 28px; border-radius:22px;
       background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
-      font-size:27px; line-height:1.45;
+      font-size:26px; line-height:1.45; word-break:keep-all;
     }}
     .num {{ color:#D8BA88; font-weight:800; font-size:26px; min-width:44px; }}
     .cta-box {{
@@ -415,12 +468,12 @@ def build_slide_4_html(theme: dict[str, str], topic: str, product_title: str) ->
           <span>04 / 04</span>
         </div>
         <div class="center">
-          <div class="kicker">ARIN'S 3-STEP MEMO</div>
-          <div class="quote ko-serif">오늘 저녁,<br/>딱 이 순서로만 바꿔보세요</div>
+          <div class="kicker">CURATOR'S 3-POINT MEMO</div>
+          <div class="quote ko-serif">저장해 두고 체크하는<br/>오늘의 스킨케어 핵심</div>
           <div class="steps">
-            <div class="step"><span class="num">01</span><span>세안 후 수건으로 물기만 가볍게 누르기</span></div>
-            <div class="step"><span class="num">02</span><span>{html.escape(product_title)}으로 첫 수분층 얇게 밀착</span></div>
-            <div class="step"><span class="num">03</span><span>오후 3시 건조할 때 수정화장 전 가볍게 한 번 더</span></div>
+            <div class="step"><span class="num">01</span><span>{html.escape(step1)}</span></div>
+            <div class="step"><span class="num">02</span><span>{html.escape(step2)}</span></div>
+            <div class="step"><span class="num">03</span><span>{html.escape(step3)}</span></div>
           </div>
           <div class="cta-box">나중에 다시 보려면 저장 · 피부 고민 친구에게 공유해 보세요</div>
         </div>
@@ -507,11 +560,12 @@ def build_carousel_slides(
     slide2_src = editorial_product_image if (editorial_product_image and editorial_product_image.is_file()) else hero_image
     editorial_uri = _img_to_data_uri(slide2_src)
 
+    bank_item = pkg.get("content_bank_item")
     slides_dir = run_dir / "carousel"
     s1 = _render_html_to_jpg(chrome_bin, build_slide_1_html(theme, hero_uri, hook_text, product_title, vol_num), slides_dir / "01_cover.jpg")
     s2 = _render_html_to_jpg(chrome_bin, build_slide_2_html(theme, editorial_uri, product_title, subtitle, detail), slides_dir / "02_editorial.jpg")
-    s3 = _render_html_to_jpg(chrome_bin, build_slide_3_html(theme, topic, product_title), slides_dir / "03_compare.jpg")
-    s4 = _render_html_to_jpg(chrome_bin, build_slide_4_html(theme, topic, product_title), slides_dir / "04_closing.jpg")
+    s3 = _render_html_to_jpg(chrome_bin, build_slide_3_html(theme, topic, product_title, bank_item=bank_item), slides_dir / "03_compare.jpg")
+    s4 = _render_html_to_jpg(chrome_bin, build_slide_4_html(theme, topic, product_title, bank_item=bank_item), slides_dir / "04_closing.jpg")
 
     print(f"[매거진 캐러셀] 4장 생성 완료 (테마: {theme['name']}) -> {slides_dir}")
     return [s1, s2, s3, s4]

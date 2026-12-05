@@ -33,8 +33,8 @@ from upload import load_dotenv  # type: ignore  # noqa: E402
 
 PENDING_FILE = PROJECT_ROOT / "daily_runs" / "latest_pending.json"
 GEMINI_MODELS = [
-    "gemini-2.5-flash-image",
     "gemini-3.1-flash-image-preview",
+    "gemini-2.5-flash-image",
 ]
 
 
@@ -216,32 +216,15 @@ def run_cloud_image_step(run_dir: Path) -> dict[str, Any]:
     else:
         print("[클라우드 이미지] GEMINI_API_KEY 미설정 -> 이미지 생성 건너뜀")
 
-    # 2번 슬라이드 전용: 원본 누끼 대신 감각적인 럭셔리 에디토리얼 제품 화보를 Gemini로 새로 생성
+    # 2번 슬라이드 전용: AI로 제품을 다시 그리면 한글 라벨이 외계어로 깨지므로
+    # 100% 실제 원본 고화질 제품 사진을 그대로 매거진 스튜디오 프레임에 배치합니다.
     editorial_prod_path: Path | None = None
     prod_asset = pkg.get("product_asset") or {}
     prod_ref = prod_asset.get("product_file")
-    if gemini_key and prod_ref and Path(prod_ref).is_file():
-        prod_name = prod_asset.get("product_name") or "Nexgen Cosmetics skincare"
-        editorial_prompt = (
-            f"Hyper-sensory luxury Korean skincare editorial still-life photograph (4:5 vertical, 1080x1350) "
-            f"featuring the EXACT real Nexgen Cosmetics product ('{prod_name}') from the reference image. "
-            "Place the product as the artistic hero on warm travertine marble stone with soft golden morning sunlight "
-            "casting gentle window-blind shadows, delicate fresh water droplets and subtle mist glow on the stone surface, "
-            "draped sheer beige silk linen softly blurred in the background. "
-            "Shot on 85mm macro luxury cosmetic campaign lens, Vogue / Kinfolk editorial aesthetic, crisp focus on the product. "
-            "STRICT RULES: preserve the EXACT bottle/package shape, color, and original label design faithfully; "
-            "ZERO watermarks, ZERO added promotional text, NO people."
-        )
-        try:
-            editorial_prod_path = generate_image_with_gemini(
-                api_key=gemini_key,
-                prompt=editorial_prompt,
-                anchor_paths=[prod_ref],
-                output_path=run_dir / f"editorial_product_{date_str}_4x5.jpg",
-            )
-            pkg["editorial_product_file"] = str(editorial_prod_path)
-        except Exception as exc:
-            print(f"[에디토리얼 제품 화보] 생성 건너뜀: {exc}")
+    if prod_ref and Path(prod_ref).is_file():
+        editorial_prod_path = Path(prod_ref)
+        pkg["editorial_product_file"] = str(editorial_prod_path)
+        print(f"[2번 슬라이드 제품 컷] 한글 라벨 보존을 위해 실물 원본 사진 직접 사용 -> {editorial_prod_path.name}")
 
     # 매거진급 HTML/CSS 캐러셀 4장 생성
     carousel_files: list[str] = []
