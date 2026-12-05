@@ -11,5 +11,26 @@
       "#피부컨디션"
     ],
     "status": "PUBLISHED"
+  },
+  {
+    "date": "2026-12-05",
+    "platform": "instagram",
+    "media_format": "CAROUSEL",
+    "slide_count": 4,
+    "published_at_kst": "2026-12-05T13:25:45.271094+09:00",
+    "method": "meta_graph_api_v23",
+    "post_id": "18229543702337935",
+    "image_urls": [
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796444267/nexgen-arin-daily/rpsu1qnuvauq5oiqzscj.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796444268/nexgen-arin-daily/orvvxlqtquokcgu0nrkl.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796444268/nexgen-arin-daily/xhuyvdvixv9plkjmyxru.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796444269/nexgen-arin-daily/w35ioztuwagbp8kuiiog.jpg"
+    ],
+    "topic": [
+      "#안티에이징크림",
+      "#피부컨디션",
+      "#넥스젠화장품"
+    ],
+    "status": "PUBLISHED"
   }
 ]
