@@ -1,5 +1,5 @@
 {
-  "total_used": 2,
+  "total_used": 3,
   "used": [
     {
       "date": "2026-12-04",
@@ -14,6 +14,13 @@
       "funnel": "BOFU",
       "question": "하이브리드 단백질은 크림·세럼·미스트·스틱 중 어떤 제형에 넣어야 효과가 가장 좋나요?",
       "source_url": "https://nexgenbiotech.com/faq.html"
+    },
+    {
+      "date": "2026-12-06",
+      "id": "TOFU-019",
+      "funnel": "TOFU",
+      "question": "엑소좀(Exosomes), 성장인자(EGF/FGF), PDRN 3가지는 어떻게 다르고 뭘 골라야 하나요?",
+      "source_url": "https://notebook.google.com/notebook/334a249a-13ea-438d-8969-e3cbb242e09d"
     }
   ]
 }
