@@ -19,7 +19,7 @@
     "product_name": "egf수분세럼_엔진텐4",
     "note": "실제 넥스젠화장품 제품 사진 선택됨 (세럼/egf수분세럼_엔진텐4.jpg)"
   },
-  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796529531/nexgen-arin-daily/kpgmp4ljzapvjiyjiqnu.jpg",
+  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1796534973/nexgen-arin-daily/c5ndoc45sgvgqrhqsz1d.jpg",
   "public_image_urls": [
     "https://res.cloudinary.com/sbukz9we/image/upload/v1796529308/nexgen-arin-daily/p7u5vmgsa7tojmpgcdea.jpg",
     "https://res.cloudinary.com/sbukz9we/image/upload/v1796529308/nexgen-arin-daily/hbxiiv8virtp7ri1kzsd.jpg",
@@ -30,5 +30,5 @@
   "safety_warnings": [],
   "image_gen_error": null,
   "status": "WAITING_APPROVAL",
-  "last_update_id": 861529536
+  "last_update_id": 861529537
 }
