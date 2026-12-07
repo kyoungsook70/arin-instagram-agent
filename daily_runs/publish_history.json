@@ -32,5 +32,26 @@
       "#넥스젠화장품"
     ],
     "status": "PUBLISHED"
+  },
+  {
+    "date": "2026-12-07",
+    "platform": "instagram",
+    "media_format": "CAROUSEL",
+    "slide_count": 4,
+    "published_at_kst": "2026-12-07T14:52:49.239847+09:00",
+    "method": "meta_graph_api_v23",
+    "post_id": "18121802954584047",
+    "image_urls": [
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796616872/nexgen-arin-daily/z5l8rv792xvxbdx7adaf.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796616873/nexgen-arin-daily/yeqkafllbnvlwdunulnh.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796616874/nexgen-arin-daily/tas1pfb1zqu2yvv20tef.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796616875/nexgen-arin-daily/dhwthdkyyyvprbytjtv0.jpg"
+    ],
+    "topic": [
+      "#피부진정팩올리브영",
+      "#피부진정팩",
+      "#피부컨디션"
+    ],
+    "status": "PUBLISHED"
   }
 ]
