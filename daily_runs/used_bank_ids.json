@@ -1,5 +1,5 @@
 {
-  "total_used": 3,
+  "total_used": 4,
   "used": [
     {
       "date": "2026-12-04",
@@ -21,6 +21,13 @@
       "funnel": "TOFU",
       "question": "엑소좀(Exosomes), 성장인자(EGF/FGF), PDRN 3가지는 어떻게 다르고 뭘 골라야 하나요?",
       "source_url": "https://notebook.google.com/notebook/334a249a-13ea-438d-8969-e3cbb242e09d"
+    },
+    {
+      "date": "2026-12-07",
+      "id": "MOFU-083",
+      "funnel": "MOFU",
+      "question": "자료에 나오는 'HYALU(히알루)', 'JAZZ(재즈)', 'RAIN(레인)', 'BURNING RUB(버닝 럽)'은 어떤 제품들인가요?",
+      "source_url": "https://notebook.google.com/notebook/b518d745-9c67-4c5a-896f-685e2e258d6d"
     }
   ]
 }
