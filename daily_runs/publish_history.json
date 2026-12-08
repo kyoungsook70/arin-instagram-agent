@@ -53,5 +53,26 @@
       "#피부컨디션"
     ],
     "status": "PUBLISHED"
+  },
+  {
+    "date": "2026-12-08",
+    "platform": "instagram",
+    "media_format": "CAROUSEL",
+    "slide_count": 4,
+    "published_at_kst": "2026-12-08T17:16:22.607352+09:00",
+    "method": "meta_graph_api_v23",
+    "post_id": "18247882717315218",
+    "image_urls": [
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796717423/nexgen-arin-daily/izlsuxsviwkkgcr1cbfb.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796717424/nexgen-arin-daily/nb2jvun3wyle3gwhimgg.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796717424/nexgen-arin-daily/pjgncvfxfwloxrfzzalt.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796717425/nexgen-arin-daily/us2cgbt7blemy47pbglv.jpg"
+    ],
+    "topic": [
+      "#비비크림추천",
+      "#피부결톤업비비",
+      "#피부컨디션"
+    ],
+    "status": "PUBLISHED"
   }
 ]
