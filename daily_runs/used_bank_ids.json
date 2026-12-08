@@ -1,5 +1,5 @@
 {
-  "total_used": 4,
+  "total_used": 5,
   "used": [
     {
       "date": "2026-12-04",
@@ -28,6 +28,13 @@
       "funnel": "MOFU",
       "question": "자료에 나오는 'HYALU(히알루)', 'JAZZ(재즈)', 'RAIN(레인)', 'BURNING RUB(버닝 럽)'은 어떤 제품들인가요?",
       "source_url": "https://notebook.google.com/notebook/b518d745-9c67-4c5a-896f-685e2e258d6d"
+    },
+    {
+      "date": "2026-12-08",
+      "id": "BOFU-098",
+      "funnel": "BOFU",
+      "question": "'THE SUPER CREAM™(더 슈퍼 크림)'은 어떤 특징이 있는 크림인가요?",
+      "source_url": "https://nexgenbiotech.com/article/%EB%89%B4%EC%8A%A4/2/86/page/2/"
     }
   ]
 }
