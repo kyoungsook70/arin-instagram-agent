@@ -1,5 +1,5 @@
 {
-  "total_used": 5,
+  "total_used": 6,
   "used": [
     {
       "date": "2026-12-04",
@@ -35,6 +35,13 @@
       "funnel": "BOFU",
       "question": "'THE SUPER CREAM™(더 슈퍼 크림)'은 어떤 특징이 있는 크림인가요?",
       "source_url": "https://nexgenbiotech.com/article/%EB%89%B4%EC%8A%A4/2/86/page/2/"
+    },
+    {
+      "date": "2026-12-09",
+      "id": "TOFU-025",
+      "funnel": "TOFU",
+      "question": "비타민C 세럼과 나이아신아마이드, 레티놀을 한 번에 다 같이 써도 괜찮을까요?",
+      "source_url": "https://notebook.google.com/notebook/334a249a-13ea-438d-8969-e3cbb242e09d"
     }
   ]
 }
