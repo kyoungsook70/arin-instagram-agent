@@ -74,5 +74,26 @@
       "#피부컨디션"
     ],
     "status": "PUBLISHED"
+  },
+  {
+    "date": "2026-12-09",
+    "platform": "instagram",
+    "media_format": "CAROUSEL",
+    "slide_count": 4,
+    "published_at_kst": "2026-12-09T18:14:49.367686+09:00",
+    "method": "meta_graph_api_v23",
+    "post_id": "18109575848570294",
+    "image_urls": [
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796802044/nexgen-arin-daily/um4626bkxkq3ly42r9ln.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796802045/nexgen-arin-daily/llm57o7ghirybhag2udj.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796802046/nexgen-arin-daily/flvmtlq0ijt2xj6g5fj8.jpg",
+      "https://res.cloudinary.com/sbukz9we/image/upload/v1796802047/nexgen-arin-daily/xcxtuqudyklpya9fyaau.jpg"
+    ],
+    "topic": [
+      "#속건조앰플추천",
+      "#속건조세럼추천",
+      "#피부컨디션"
+    ],
+    "status": "PUBLISHED"
   }
 ]
