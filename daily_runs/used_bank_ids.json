@@ -1,5 +1,5 @@
 {
-  "total_used": 6,
+  "total_used": 7,
   "used": [
     {
       "date": "2026-12-04",
@@ -42,6 +42,13 @@
       "funnel": "TOFU",
       "question": "비타민C 세럼과 나이아신아마이드, 레티놀을 한 번에 다 같이 써도 괜찮을까요?",
       "source_url": "https://notebook.google.com/notebook/334a249a-13ea-438d-8969-e3cbb242e09d"
+    },
+    {
+      "date": "2026-12-10",
+      "id": "MOFU-084",
+      "funnel": "MOFU",
+      "question": "에스테틱 전용 60여 종 제품과 일반 소비자가 온라인에서 사는 제품은 어떻게 고르면 되나요?",
+      "source_url": "https://notebook.google.com/notebook/b518d745-9c67-4c5a-896f-685e2e258d6d"
     }
   ]
 }
