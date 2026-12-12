@@ -1,5 +1,5 @@
 {
-  "total_used": 7,
+  "total_used": 8,
   "used": [
     {
       "date": "2026-12-04",
@@ -49,6 +49,13 @@
       "funnel": "MOFU",
       "question": "에스테틱 전용 60여 종 제품과 일반 소비자가 온라인에서 사는 제품은 어떻게 고르면 되나요?",
       "source_url": "https://notebook.google.com/notebook/b518d745-9c67-4c5a-896f-685e2e258d6d"
+    },
+    {
+      "date": "2026-12-12",
+      "id": "TOFU-001",
+      "funnel": "TOFU",
+      "question": "화장품 성분이 피부 깊숙이 흡수되려면 분자 크기가 얼마나 작아야 하나요?",
+      "source_url": "https://notebook.google.com/notebook/334a249a-13ea-438d-8969-e3cbb242e09d"
     }
   ]
 }
