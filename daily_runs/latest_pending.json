@@ -19,7 +19,7 @@
     "product_name": "재생비비크림_BB47",
     "note": "실제 넥스젠화장품 제품 사진 선택됨 (비비크림/재생비비크림_BB47.jpg)"
   },
-  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1797155970/nexgen-arin-daily/gbv1uxfohr2z9ldicpn6.jpg",
+  "public_image_url": "https://res.cloudinary.com/sbukz9we/image/upload/v1797156035/nexgen-arin-daily/kwzyje5rh5dswt9od9ff.jpg",
   "public_image_urls": [
     "https://res.cloudinary.com/sbukz9we/image/upload/v1797155970/nexgen-arin-daily/gbv1uxfohr2z9ldicpn6.jpg",
     "https://res.cloudinary.com/sbukz9we/image/upload/v1797155971/nexgen-arin-daily/cisxjl2szpglpnuw1t32.jpg",
@@ -29,5 +29,6 @@
   "recommended_upload_kst": "2026-12-14T12:51:00+09:00",
   "safety_warnings": [],
   "image_gen_error": null,
-  "status": "WAITING_APPROVAL"
+  "status": "WAITING_APPROVAL",
+  "last_update_id": 861529555
 }
